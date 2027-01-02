@@ -218,7 +218,7 @@ export default {
             expect: recorded(['the-picker-lists-shop-web']),
         },
         {
-            id: '7.76', title: 'Clean-up: the three programs stopped, no breakpoint', budget: 90,
+            id: '7.76', title: 'Clean-up: the three programs stopped, no breakpoint', budget: 90, cleanup: '7.70',
             tour: { do: '(the programs stopped; **Debug: Remove All Breakpoints**)', expect: 'Nothing answers on their ports; no breakpoint.' },
             run: async ctx => {
                 const ports = Object.values(ctx.state.attach ?? {}).map(p => p.port);

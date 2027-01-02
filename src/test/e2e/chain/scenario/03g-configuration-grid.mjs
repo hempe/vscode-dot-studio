@@ -138,7 +138,7 @@ export default {
             expect: recorded(SLUGS),
         },
         {
-            id: '3.57', title: 'Clean-up: Contoso.slnx and the project files as in the sample, Shop.Core and Shop.Web built again', budget: 600,
+            id: '3.57', title: 'Clean-up: Contoso.slnx and the project files as in the sample, Shop.Core and Shop.Web built again', budget: 600, cleanup: '3.56',
             tour: { do: '(the sample as it was: the tab closed, the files put back, built)', expect: 'Contoso.slnx is as in the sample; Shop.Web has its Debug output.' },
             run: async ctx => {
                 await fresh(ctx);
@@ -156,17 +156,25 @@ export default {
             },
             run: async ctx => {
                 await fresh(ctx);
+                // the solution row's context (its node ID, opaque) tells the .slnx's row from the .sln's, which has the same name
+                const solutionRow = async () => ctx.L.rowByName(await ctx.tree(), 'Contoso').getAttribute('data-vscode-context', { timeout: 1000 }).catch(() => null);
+                const slnxRow = await solutionRow();
                 rmSync(ctx.at('Contoso.slnx'));
                 ctx.L.writeSln(ctx.ws, 'Contoso.sln', { '': ['src/Shop.Core/Shop.Core.csproj', 'src/Shop.Web/Shop.Web.csproj'] });
                 await openSolution(ctx, 'Contoso.sln');
                 const tree = await ctx.tree();
-                if (!await ctx.waitFor(async () => await ctx.L.rowByName(tree, 'Shop.Web').count() > 0 && await ctx.L.rowByName(tree, 'Shop.Api').count() === 0, 60, 500)) ctx.note('the tree did not show Contoso.sln');
+                // Contoso.sln is a solution the window has not shown before: its row comes closed (the expanded rows are remembered per
+                // solution), so it is opened first; waiting for Shop.Web below the closed row ran its 60 s each run (2026-12-30: the tree
+                // showed only "Contoso , 2 warnings")
+                await ctx.waitFor(async () => { const row = await solutionRow(); return !!row && row !== slnxRow; }, 60, 500);
+                await ctx.L.expandPath(ctx.win, tree, ['Contoso']);
+                if (!await ctx.waitFor(async () => await ctx.L.rowByName(tree, 'Shop.Web').count() > 0 && await ctx.L.rowByName(tree, 'Shop.Api').count() === 0, 60, 500)) ctx.note(`the tree did not show Contoso.sln: ${JSON.stringify((await tree.locator('[data-vscode-context]').allInnerTexts().catch(e => [e.message])).map(t => t.replace(/\s+/g, ' ').trim()).slice(0, 20))}`);
                 await configurations(ctx, 'sln');
             },
             expect: recorded(SLUGS),
         },
         {
-            id: '3.59', title: 'Clean-up: Contoso.slnx open again, Contoso.sln gone, built', budget: 600,
+            id: '3.59', title: 'Clean-up: Contoso.slnx open again, Contoso.sln gone, built', budget: 600, cleanup: '3.58',
             tour: { do: '(the sample as it was: Contoso.sln deleted, Contoso.slnx back and opened, built)', expect: 'The solution row says Contoso with every project.' },
             run: async ctx => {
                 await fresh(ctx);

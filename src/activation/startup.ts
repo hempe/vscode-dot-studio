@@ -38,8 +38,8 @@ export interface StartupDeps {
     createStatusBar(): vscode.Disposable & { refresh(): void };
 }
 
-/** The settings the Startup configuration in launch.json carries: a change writes it again */
-export const STARTUP_SETTINGS = ['shinobi.debug.console', 'shinobi.build.maxCpuCount', 'shinobi.build.reuseNodes'];
+/** The settings the Startup configuration in launch.json and its build task in tasks.json carry: a change writes them again */
+export const STARTUP_SETTINGS = ['shinobi.debug.console', 'shinobi.build.maxCpuCount', 'shinobi.build.reuseNodes', 'shinobi.build.emitGeneratedFiles'];
 
 /** Unloaded projects changed: left out of the startup configuration and the C# language server, shown unloaded in the tree */
 export function unloadedProjectsChanged(deps: StartupDeps): void {

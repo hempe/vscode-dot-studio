@@ -154,7 +154,8 @@ export default {
                     ctx.record('enter-plus-create-one-dotnet-new', both.length === 1, json(both));
                 } finally {
                     await fresh(ctx).catch(() => {});
-                    for (const name of ['LibEnter', 'LibCreate']) { remove(ctx, name); remove(ctx, `src/${name}`); }
+                    // a project just made by dotnet new and loaded by the C# server is busy a while on Windows (EBUSY)
+                    for (const name of ['LibEnter', 'LibCreate']) { await removeWhenFree(ctx, name); await removeWhenFree(ctx, `src/${name}`); }
                 }
             },
             expect: recorded(['enter-twice-creates', 'enter-twice-one-dotnet-new', 'enter-plus-create-creates', 'enter-plus-create-one-dotnet-new']),
@@ -217,7 +218,9 @@ export default {
 
                 // Install from Browse: the result list stays
                 await rows.nth(0).click();
-                await manager.getByRole('button', { name: 'Details', exact: true }).click().catch(() => {});
+                // the details tab back from README: the button is "Package Details" (a click on "Details" found no button and ran its 30 s,
+                // 2026-12-30)
+                await manager.getByRole('button', { name: 'Package Details', exact: true }).click();
                 const before = await ids();
                 const id = (await header()).trim();
                 await tickProject(manager, 'Shop.Core');
@@ -385,7 +388,7 @@ export default {
         },
         {
             id: '11.108', title: 'Files written and deleted during a build: afterwards the tree shows the files on disk and none of the deleted', budget: 300, detour: true,
-            tour: { do: 'Expand Shop.Core > Orders; Build Shop.Core and meanwhile write Note1.cs to Note10.cs, deleting Note2.cs and Note6.cs.', expect: 'After the build Orders shows exactly the files on disk.', doc: 'docs/solution-explorer.md' },
+            tour: { do: 'Expand Shop.Core > Orders; write Note1.cs; Build Shop.Core and meanwhile write Note2.cs to Note10.cs, deleting Note2.cs and Note6.cs.', expect: 'After the build Orders shows exactly the files on disk.', doc: 'docs/solution-explorer.md' },
             run: async ctx => {
                 const { win, L } = ctx;
                 const tree = await ctx.tree();
@@ -396,13 +399,17 @@ export default {
                 const dll = ctx.at(debugOutput('src/Shop.Core', 'Shop.Core'));
                 const built = () => existsSync(dll) ? statSync(dll).mtimeMs : 0;
                 const builtBefore = built();
+                const note = i => writeFileSync(join(orders, `Note${i}.cs`), `namespace Shop.Core.Orders;\n\ninternal static class Note${i} { }\n`);
+                // Note1.cs before Build: the chapter's Contoso is built already, and with no input changed the fast up-to-date check skips
+                // the build (no build ran during the writes, and the wait for Shop.Core.dll below ran its 180 s each run, 2026-12-30)
+                note(1);
                 await L.contextMenu(win, tree, 'Shop.Core', ['Build']);
-                for (let i = 1; i <= 10; i++) {
-                    writeFileSync(join(orders, `Note${i}.cs`), `namespace Shop.Core.Orders;\n\ninternal static class Note${i} { }\n`);
+                for (let i = 2; i <= 10; i++) {
+                    note(i);
                     if (i === 4 || i === 8) rmSync(join(orders, `Note${i - 2}.cs`));
                     await win.waitForTimeout(250);
                 }
-                // the chapter's Contoso is built already: until this build wrote Shop.Core.dll again
+                // until this build wrote Shop.Core.dll again
                 if (!await ctx.waitFor(() => built() > builtBefore, 180, 1000)) ctx.note('Shop.Core.dll was not written again within 180 s');
                 await win.waitForTimeout(3000);
                 await L.settle(win, tree, 3000, 60000);
@@ -572,7 +579,8 @@ export default {
                 } finally {
                     await fresh(ctx).catch(() => {});
                     remove(ctx, 'global.json');
-                    remove(ctx, 'Tld');
+                    // Tld was just made by dotnet new and loaded: on Windows its folder is busy a while (EBUSY, rmdir, chain run 53159071402)
+                    await removeWhenFree(ctx, 'Tld');
                 }
             },
             expect: recorded(['wizard-opens', 'template-offers-localhost-tld', 'create-fails-error-in-wizard', 'solution-folder-removed', 'create-works-again']),

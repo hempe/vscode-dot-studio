@@ -305,9 +305,15 @@ export default {
             run: async ctx => {
                 const tree = await ctx.tree();
                 await ctx.L.expandPath(ctx.win, tree, ['Contoso']);
-                await selectRow(ctx, tree, 'tests');
-                await ctx.win.keyboard.press('Control+Shift+A');
-                const wizard = await ctx.L.findFrame(ctx.win, /Add New Item to tests/, 60);
+                // the key goes where the focus is: right after the build of .7 the tree can redraw and the key reach the editor (the
+                // renamed Privacy.cshtml's "file not found" stayed on screen while the wizard never came, 2026-12-26 and -29): once more
+                let wizard;
+                for (let attempt = 1; attempt <= 2 && !wizard; attempt++) {
+                    await selectRow(ctx, tree, 'tests');
+                    await ctx.win.keyboard.press('Control+Shift+A');
+                    wizard = await ctx.L.findFrame(ctx.win, /Add New Item to tests/, attempt === 1 ? 15 : 45);
+                    if (!wizard) ctx.note(`Ctrl+Shift+A opened no wizard (try ${attempt}); the focus: ${await ctx.win.evaluate(() => document.activeElement?.className ?? '').catch(() => '?')}`);
+                }
                 if (!wizard) throw new Error('Ctrl+Shift+A opened no Add New Item to tests');
                 await pickTemplate(ctx, wizard, 'JSON File');
                 await wizard.locator('#name').fill('testsettings');

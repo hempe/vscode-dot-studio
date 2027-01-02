@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 
 import { execFile, execFileSync } from 'child_process';
-import { mkdtempSync } from 'fs';
+import { mkdtempSync, readdirSync, readFileSync, statSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import { pathToFileURL } from 'url';
@@ -267,13 +267,27 @@ describe('chain runner: summary', () => {
         expect(r.none.map((x: { result: string }) => x.result)).toEqual(['fail', 'pass', 'not-run', 'not-run']);
     });
 
+    it('a step\'s knownIssue with `when` applies only where it says true (a kind of .NET, e.g. a source-built SDK, #132)', async () => {
+        const r = await run(`
+            const results = [{ step: '7.13', assertion: '7.13/run', title: 'watch', result: 'fail', seconds: 30, detail: 'no page' }];
+            const known = when => ({ on: ['linux', 'windows', 'macos'], issue: 132, why: 'source-built SDK 11', when: () => when });
+            return { yes: summary.withKnownIssue(results, known(true), 'linux'), no: summary.withKnownIssue(results, known(false), 'linux') };`);
+        expect(r.yes[0].result).toBe('xfail');
+        expect(r.yes[0].detail).toBe('#132 source-built SDK 11: no page');
+        expect(r.no[0].result).toBe('fail');
+    });
+
     it('a step\'s knownIssue is validated: systems, an issue number and why', async () => {
         const r = await run(`
             const ok = scenario.validateScenario([{ file: '01-a.mjs', chapter: ${one} }, { file: '02-b.mjs', chapter: ${chapter('', "knownIssue: { on: ['macos'], issue: 192, why: 'netcoredbg' },")} }]).errors;
             const bad = scenario.validateScenario([{ file: '01-a.mjs', chapter: ${one} }, { file: '02-b.mjs', chapter: ${chapter('', "knownIssue: { on: ['mac'], issue: '192' },")} }]).errors;
-            return { ok, bad };`);
+            const when = scenario.validateScenario([{ file: '01-a.mjs', chapter: ${one} }, { file: '02-b.mjs', chapter: ${chapter('', "knownIssue: { on: ['linux'], issue: 132, why: 'watch', when: () => true },")} }]).errors;
+            const badWhen = scenario.validateScenario([{ file: '01-a.mjs', chapter: ${one} }, { file: '02-b.mjs', chapter: ${chapter('', "knownIssue: { on: ['linux'], issue: 132, why: 'watch', when: true },")} }]).errors;
+            return { ok, bad, when, badWhen };`);
         expect(r.ok).toEqual([]);
         expect(r.bad.join(' | ')).toMatch(/knownIssue/);
+        expect(r.when).toEqual([]);
+        expect(r.badWhen.join(' | ')).toMatch(/knownIssue.when must be a function/);
     });
 
     it('writes one PASS/FAIL line per assertion and exit code 1 when any failed', async () => {
@@ -372,6 +386,75 @@ describe('chain runner: checkpoints on a temp repository', () => {
     });
 });
 
+describe('chain runner: where a reset goes (a clean-up step goes to the state its scene started from)', () => {
+    const resets = JSON.stringify(url('resets.mjs'));
+
+    it('a normal step and a detour go back to their own start; a clean-up to the start of its scene, with that start\'s processes', async () => {
+        const r = await run(`
+            const R = await import(${resets});
+            const starts = new Map();
+            R.noteStart(starts, { id: '7.3' }, { mark: 'after-7.2', before: new Set([1]) });
+            R.noteStart(starts, { id: '7.7' }, { mark: 'after-7.6', before: new Set([1, 2]) });
+            R.noteStart(starts, { id: '7.8' }, { mark: 'after-7.7', before: new Set([1, 2, 3]) });
+            const own = { lastMark: 'after-7.7', before: new Set([1, 2, 3]), starts };
+            const plain = (t) => ({ ...t, before: [...t.before] });
+            return {
+                normal: plain(R.resetTarget({ id: '7.7' }, own)),
+                detour: plain(R.resetTarget({ id: '7.7', detour: true }, own)),
+                cleanup: plain(R.resetTarget({ id: '7.8', cleanup: '7.3' }, own)),
+                unknown: plain(R.resetTarget({ id: '7.8', cleanup: '7.4' }, own)),
+            };`);
+        expect(r.normal).toEqual({ mark: 'after-7.7', before: [1, 2, 3] });
+        expect(r.detour).toEqual({ mark: 'after-7.7', before: [1, 2, 3] });
+        expect(r.cleanup).toEqual({ mark: 'after-7.2', before: [1], cleanup: '7.3' });
+        expect(r.unknown.mark).toBe('after-7.7');
+        expect(r.unknown.note).toMatch(/7\.4 did not run/);
+    });
+
+    it('a clean-up step that fails resets the workspace to the files and settings of its scene\'s start (a temp repository)', async () => {
+        const r = await run(`
+            const R = await import(${resets});
+            const ws = join(dir, 'ws'); fs.mkdirSync(ws);
+            const settings = join(dir, 'settings.json');
+            fs.writeFileSync(join(ws, 'launch.json'), 'sample'); fs.writeFileSync(settings, '{}');
+            checkpoints.initRepo(ws);
+            checkpoints.mark(ws, 'after-7.2', { settingsFile: settings });
+            const starts = new Map();
+            R.noteStart(starts, { id: '7.3' }, { mark: 'after-7.2', before: new Set() });
+            // the scene: a profile written, a setting changed, both marked
+            fs.writeFileSync(join(ws, 'launch.json'), 'compound'); fs.writeFileSync(join(ws, 'Contoso.slnLaunch.user'), 'Startup');
+            fs.writeFileSync(settings, '{"a":1}');
+            checkpoints.mark(ws, 'after-7.7', { settingsFile: settings });
+            // the clean-up fails half-way
+            fs.rmSync(join(ws, 'Contoso.slnLaunch.user'));
+            const back = R.resetTarget({ id: '7.8', cleanup: '7.3' }, { lastMark: 'after-7.7', before: new Set(), starts });
+            checkpoints.resetTo(ws, back.mark, { settingsFile: settings });
+            return { mark: back.mark, launch: fs.readFileSync(join(ws, 'launch.json'), 'utf8'), user: fs.existsSync(join(ws, 'Contoso.slnLaunch.user')), settings: fs.readFileSync(settings, 'utf8') };`);
+        expect(r).toEqual({ mark: 'after-7.2', launch: 'sample', user: false, settings: '{}' });
+    });
+
+    it('validates cleanup: an earlier step of the chapter, not with detour', async () => {
+        const ok = await run(`const c = ${chapter()}; c.steps[1].cleanup = '2.4';
+            return scenario.validateScenario([{ file: '01-a.mjs', chapter: ${one} }, { file: '02-b.mjs', chapter: c }]).errors;`);
+        expect(ok).toEqual([]);
+        const r = await run(`const c = ${chapter()};
+            c.steps[0].cleanup = '2.6';
+            c.steps[1].cleanup = '2.4'; c.steps[1].detour = true;
+            return scenario.validateScenario([{ file: '01-a.mjs', chapter: ${one} }, { file: '02-b.mjs', chapter: c }]).errors;`);
+        const text = r.join('\n');
+        expect(text).toMatch(/step 2\.4: cleanup must be the ID of an earlier step of its chapter/);
+        expect(text).toMatch(/step 2\.6: cleanup and detour exclude each other/);
+    });
+
+    it('every step titled "Clean-up" of the main chapters names the start of its scene, except the ones that only close views', async () => {
+        const r = await run(`
+            const chapters = await scenario.loadScenario(${JSON.stringify(resolve(__dirname, '../../e2e/chain'))});
+            return chapters.filter(c => /^\\d+$/.test(String(c.id))).flatMap(c => c.steps).filter(s => /^Clean-up\\b/i.test(s.title) && s.cleanup === undefined).map(s => s.id);`);
+        // the view-only clean-ups: nothing in the workspace or below VS Code to undo
+        expect(r).toEqual(['6.5', '7.16', '7.22']);
+    });
+});
+
 describe('chain runner: what a reset kills', () => {
     it('parses ps output and picks the processes a step started below VS Code, not VS Code\'s own or the language servers', async () => {
         const r = await run(`
@@ -402,6 +485,69 @@ describe('chain runner: what a reset kills', () => {
             { pid: 4002, ppid: 4001, cmd: 'C:\\dotnet\\dotnet.exe watch' },
             { pid: 4003, ppid: 4001, cmd: '' },
         ]);
+    });
+
+    // Windows keeps a process's parent id after the parent ended and gives the id to new processes: the runner's own processes (or any
+    // old one) looked like children of a process the step started, and a reset or stop killed them (six Windows chain jobs lost their
+    // runner, "The hosted runner lost communication", e.g. run 53180295297)
+    it('parses the start times of the Windows list and never takes in a process started before its "parent" (a reused parent id)', async () => {
+        const r = await run(`
+            const text = [
+                '900 4 @100 C:\\\\actions-runner\\\\bin\\\\Runner.Listener.exe run',
+                '1000 900 @200 C:\\\\actions-runner\\\\bin\\\\Runner.Worker.exe spawnclient',
+                '1100 1000 @300 bash.exe -e run.sh',
+                '1200 1100 @400 node run-check.mjs chain/run.mjs',
+                '1300 1200 @500 node chain/run.mjs',
+                '4000 1300 @600 "C:\\\\VSCode\\\\Code.exe"',
+                '4001 4000 @610 "C:\\\\VSCode\\\\Code.exe" --type=utility',
+                '7000 4001 @700 dotnet run --project src/Shop.Web',
+                '7001 7000 @710 Shop.Web.exe',
+                '7100 7000 @50 C:\\\\Windows\\\\old-service.exe',
+                '7200 7000 @90 C:\\\\actions-runner\\\\bin\\\\Runner.Listener.exe',
+            ].join('\\r\\n');
+            const table = processes.parseProcessTable(text);
+            return {
+                first: table[0],
+                below: processes.descendantsOf(table, 4000, { self: 1300 }).sort(),
+                kill: processes.toKill(table, 4000, new Set([4001])).sort(),
+                strangers: processes.strangersBelow(table, 4000, { self: 1300 }).map(p => p.pid).sort(),
+                ancestors: [...processes.ancestorsOf(table, 1300)].sort(),
+                guarded: processes.descendantsOf([...table.filter(p => p.pid !== 1300), { pid: 950, ppid: 4001, created: 700, cmd: 'x' },
+                    { pid: 1300, ppid: 950, created: 800, cmd: 'node chain/run.mjs' }], 4001, { self: 1300 }).sort(),
+            };`);
+        expect(r.first).toEqual({ pid: 900, ppid: 4, created: 100, cmd: 'C:\\actions-runner\\bin\\Runner.Listener.exe run' });
+        // 7000 got an id an ended process had: an old service and a runner listener name it as their parent
+        expect(r.below).toEqual([4001, 7000, 7001]);
+        expect(r.kill).toEqual([7000, 7001]);
+        expect(r.strangers).toEqual([7100, 7200]);
+        expect(r.ancestors).toEqual([1000, 1100, 1200, 1300, 900]);
+        // this process and those above it are never below a root, even when their parent ids lead there
+        expect(r.guarded).toEqual([7000, 7001]);
+    });
+
+    it('no check, chain file or CI step kills a tree with taskkill /T: every tree kill goes through lib/process-tree.mjs', () => {
+        const repo = resolve(__dirname, '../../../..');
+        const files: string[] = [];
+        const walk = (dir: string) => {
+            for (const name of readdirSync(dir)) {
+                if (name === 'node_modules' || name.startsWith('.') && name !== '.github') continue;
+                const path = join(dir, name);
+                if (statSync(path).isDirectory()) walk(path);
+                else if (/\.(mjs|js|sh|ya?ml)$/.test(name)) files.push(path);
+            }
+        };
+        walk(join(repo, 'src/test/e2e'));
+        walk(join(repo, '.github'));
+        const offenders = files.filter(f => readFileSync(f, 'utf8').split('\n')
+            .some(line => /taskkill/i.test(line) && /['"\s]\/{1,2}T\b/.test(line) && !/^\s*(\/\/|\/?\*|#)/.test(line)));
+        expect(offenders.map(f => f.slice(repo.length + 1))).toEqual([]);
+    });
+
+    it('a list without start times (Linux, macOS) walks by parent ids alone', async () => {
+        const r = await run(`
+            const table = processes.parseProcessTable('10 1 a\\n11 10 b\\n12 11 c');
+            return { child: processes.isChildOf(table[1], table[0]), below: processes.descendantsOf(table, 10, { self: 99 }) };`);
+        expect(r).toEqual({ child: true, below: [11, 12] });
     });
 });
 
@@ -581,5 +727,39 @@ describe('chain runner: P0 features for the migration', () => {
             return [scenario.untilProblem(seq, '4.7') ?? null, scenario.untilProblem(seq, 'S-cpm.2') ?? null, scenario.untilProblem(seq, undefined) ?? null, scenario.untilProblem(seq, '5.1')];`);
         expect(r.slice(0, 3)).toEqual([null, null, null]);
         expect(r[3]).toBe('UNTIL=5.1: no such step in the chapters of this run (4, S-cpm)');
+    });
+});
+
+describe('ctx.waitFor\'s poll (runner/poll.mjs)', () => {
+    const withPoll = (body: string) => run(`const { poll } = await import(${JSON.stringify(url('poll.mjs'))}); ${body}`);
+
+    it('a condition that never answers ends the wait at its end plus the grace, as a no, and says so', async () => {
+        // S-editorconfig.1 (Linux CI 51855894645, 52806346401): one such call held the step 120 s, with no line saying where
+        const r = await withPoll(`const hung = []; const start = Date.now();
+            const ok = await poll(() => new Promise(() => {}), 0.2, 50, { graceMs: 100, onHung: s => hung.push(s) });
+            return { ok, hung, ms: Date.now() - start };`);
+        expect(r.ok).toBe(false);
+        expect(r.hung).toEqual([0.2]);
+        expect(r.ms).toBeGreaterThanOrEqual(250);
+        expect(r.ms).toBeLessThan(2000);
+    });
+
+    it('a condition that turns true is a yes; one that throws is a no until the end, not hung', async () => {
+        const r = await withPoll(`let n = 0; const hung = [];
+            const yes = await poll(() => ++n >= 3, 5, 10);
+            const no = await poll(() => { throw new Error('frame detached'); }, 0.1, 20, { graceMs: 50, onHung: s => hung.push(s) });
+            return { yes, n, no, hung };`);
+        expect(r).toEqual({ yes: true, n: 3, no: false, hung: [] });
+    });
+
+    it('a slow condition that answers within the grace still counts', async () => {
+        const r = await withPoll(`return await poll(() => new Promise(resolve => setTimeout(() => resolve(true), 150)), 0.05, 10, { graceMs: 1000 });`);
+        expect(r).toBe(true);
+    });
+
+    it('a step that is over ends the wait with its message', async () => {
+        const r = await withPoll(`try { await poll(() => false, 5, 10, { stopped: () => true, stopMessage: 'step 2.4 is over' }); return 'went on'; }
+            catch (error) { return error.message; }`);
+        expect(r).toBe('step 2.4 is over');
     });
 });

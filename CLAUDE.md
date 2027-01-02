@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+**How to work here** (tests, VS Code runs, git, CI, issues; for agents and whoever runs them) is in [AGENTS.md](AGENTS.md): read it too.
+
 ## Project
 
 VS Code extension providing a Visual Studio–style Solution Explorer (.sln and .slnx), NuGet package manager UI, and project/file operations for .NET. Needs a C# extension (`ms-dotnettools.csharp` or `muhammad-sammy.csharp`) for the `coreclr` debugger and C# rename; `package.json` can't require one of two, so `services/csharpExtensionCheck.ts` warns at activation if neither is installed. Activates on `workspaceContains:*.sln`.
@@ -72,9 +74,9 @@ User documentation is in `docs/` (index: `docs/README.md`), one page per area. `
 
 ### Translations (keep them in step)
 
-The extension speaks Simplified Chinese when VS Code does (`zh-cn`); English is the source. **Every new or changed user-visible text gets its Chinese entry in the same commit**, like documentation. A test (`src/test/unit/core/i18nCoverage.test.ts`) fails when one is missing. The four files are sorted by key (fewer merge conflicts): put a new key in its place or run `npm run sort:l10n` (`l10nSorted.test.ts` checks; `generate:menus` keeps `package.nls.json` sorted). Two files per language, by where the text is shown:
-- **Manifest** (`package.json`: command titles, settings, enum labels, views): write `"%key%"` and add the key to `package.nls.json` and `package.nls.zh-cn.json` (`command.<id>.title`, `config.<setting>.markdownDescription`). `npm run generate:menus` and `npm run generate:manifest` write the keys (English) of the generated commands and menus; the Chinese ones are added by hand.
-- **Extension host** (messages, quick picks, prompts, progress titles, dialog labels): `t('English text {0}', arg)` from `core/i18n.ts`; the English text is the key, add it to `l10n/bundle.l10n.json` (same text) and `l10n/bundle.l10n.zh-cn.json` (Chinese). Wrap whole sentences with arguments, not fragments; a plural is two keys (`'{0} place'` / `'{0} places'`).
+The extension speaks German (`de`), Spanish (`es`), Brazilian Portuguese (`pt-br`) and Simplified Chinese (`zh-cn`) when VS Code does; English is the source, and `scripts/languages.js` lists the languages (the unit tests and the chain's language tours, `src/test/e2e/chain/side/language-tour.mjs`, take them from there). **Every new or changed user-visible text gets its entry in every language in the same commit**, like documentation. A test (`src/test/unit/core/i18nCoverage.test.ts`) fails when one is missing, or its placeholders or ending "..." differ from the English. German, Spanish and Brazilian Portuguese follow Visual Studio's own UI in that language (`docs/superpowers/notes/de-glossary.md`, `es-glossary.md`, `pt-br-glossary.md`). The files are sorted by key (fewer merge conflicts): put a new key in its place or run `npm run sort:l10n` (`l10nSorted.test.ts` checks; `generate:menus` keeps `package.nls.json` sorted). Two files per language, by where the text is shown:
+- **Manifest** (`package.json`: command titles, settings, enum labels, views): write `"%key%"` and add the key to `package.nls.json` and each `package.nls.<language>.json` (`command.<id>.title`, `config.<setting>.markdownDescription`). `npm run generate:menus` and `npm run generate:manifest` write the keys (English) of the generated commands and menus; the translations are added by hand.
+- **Extension host** (messages, quick picks, prompts, progress titles, dialog labels): `t('English text {0}', arg)` from `core/i18n.ts`; the English text is the key, add it to `l10n/bundle.l10n.json` (same text) and each `l10n/bundle.l10n.<language>.json`. Wrap whole sentences with arguments, not fragments; a plural is two keys (`'{0} place'` / `'{0} places'`).
 - **Webviews** (React): `t(...)` from `webview/shared/i18n.ts` (the webview must not import `core/i18n`); the keys go into the same `l10n/bundle.l10n*.json` as the extension host's: the HTML shells put the bundle of VS Code's language into the page (`webviewL10n()` in `core/i18n.ts`). A count is two keys: `t(n === 1 ? '{0} error' : '{0} errors', n)`.
 
 The C# server's own messages (refusals, summaries from `server-extension`) stay English. Words that are code (`override`, `abstract`, type and file names) are not translated.

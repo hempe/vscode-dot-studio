@@ -20,6 +20,7 @@ import { SolutionService } from '../services/solution/solutionService';
 import { staleTempFolders } from '../services/solution/tempSolution';
 import { UnloadedProjects } from '../services/solution/unloadedProjects';
 import { ShowAllFiles } from '../services/solution/showAllFiles';
+import { SolutionExpansionService } from '../services/solution/solutionExpansionService';
 import { initializeTemplates } from '../services/templates/templateService';
 import { initializeMonoVsTest } from '../services/testing/monoVsTest';
 import { initFeatures } from '../features/loaders';
@@ -44,6 +45,7 @@ export function initState(context: vscode.ExtensionContext): void {
     RecentSolutions.initialize(context.globalState, Settings.recentCount);
     UnloadedProjects.initialize(context.workspaceState);
     ShowAllFiles.initialize(context.workspaceState);
+    SolutionExpansionService.initialize(context.workspaceState);
     initializeTemplates(context.globalState);
     // Visual Studio's temporary solutions (a folder or project without a solution); those not opened for 30 days go
     const temporaryRoot = path.join(context.globalStorageUri.fsPath, 'temp-solutions');

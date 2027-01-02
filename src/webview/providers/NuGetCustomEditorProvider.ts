@@ -19,7 +19,7 @@ import { assertNever } from '../../core/assertNever';
 import type { NuGetViewData } from '../../types/nugetManager';
 import { ProjectItemsService } from '../../services/project/items/projectItemsService';
 
-import { ensureActiveSolution, handleSources, handleSearchPackages, getNuGetData, handleGetConsolidatePackages, handleInstallPackage, handleUninstallPackage, handleBulkUpdatePackages, handleBulkConsolidatePackages, getPackageIcon, getPackageReadme, NuGetHost, pickSourceFolder, cancelOperation } from './nuget/nugetMessageHandlers';
+import { ensureActiveSolution, handleSources, handleSearchPackages, getNuGetData, handleGetConsolidatePackages, handleInstallPackage, handleUninstallPackage, handleBulkUpdatePackages, handleBulkConsolidatePackages, getPackageIcon, getPackageReadme, getPackageDetails, FEED_FIELDS, NuGetHost, pickSourceFolder, cancelOperation } from './nuget/nugetMessageHandlers';
 import { t } from '../../core/i18n';
 import { errorReason } from '../../core/errorReason';
 import type { NugetOpenAtCmd } from '../../types/nugetManager';
@@ -31,10 +31,6 @@ const log = logger('NuGetCustomEditorProvider');
 
 /** How long the lists of the project files wait for the complete ones before they go out alone (#199): no flicker when the feeds' details are cached */
 const LOCAL_LISTS_GRACE_MS = 300;
-
-/** What a package's entry has from the feeds (PackageSharedService.enrichWithBrowseMetadata) */
-const FEED_FIELDS = ['description', 'authors', 'iconUrl', 'projectUrl', 'licenseUrl', 'tags', 'totalDownloads', 'versions',
-    'source', 'sourceName', 'sourceNames', 'sourceVersions', 'folderSource'] as const;
 
 /** The lists of the project files with what the last complete lists had from the feeds for the same packages (Refresh keeps them shown) */
 export function withKnownDetails(local: NuGetViewData, known: NuGetViewData | undefined): NuGetViewData {
@@ -57,12 +53,17 @@ export function withKnownDetails(local: NuGetViewData, known: NuGetViewData | un
 export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvider, vscode.Disposable {
     public static readonly viewType = 'shinobi.nugetPackageManager';
     private readonly _host: NuGetHost = { update: (webview, context, includePrerelease) => this._updateWebview(webview, context, includePrerelease) };
-    private readonly _webviewPanels = new Map<string, { panel: vscode.WebviewPanel; context: { type: 'project' | 'solution', target: string }; includePrerelease: boolean }>();
+    private readonly _webviewPanels = new Map<string, {
+        panel: vscode.WebviewPanel; context: { type: 'project' | 'solution', target: string }; includePrerelease: boolean;
+        /** A NuGet setting changed before the webview's script listened: it is told when it does (#225) */
+        settingsChanged?: boolean
+    }>();
     // The packages version of each project last seen: a new one (Directory.Packages.props changed) refreshes the open editors
     private readonly _packageVersions = new Map<string, number>();
     private _refreshTimer?: ReturnType<typeof setTimeout>;
     private readonly _evaluations: { dispose(): void };
     private readonly _lateSources: () => void;
+    private readonly _settings: { dispose(): void };
     private readonly _latePackages = new Set<string>();
     private _lateTimer?: ReturnType<typeof setTimeout>;
 
@@ -74,11 +75,19 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
     ) {
         this._evaluations = ProjectItemsService.instance.onDidEvaluate(projectPath => this._packagesEvaluated(projectPath));
         this._lateSources = NuGetV3Service.onLateSources(packageId => this._sourcesAnsweredLate(packageId));
+        // A manager opened right after a settings change read the old value (VS Code takes a moment to read a changed settings file):
+        // the open managers follow the change (#225)
+        this._settings = vscode.workspace.onDidChangeConfiguration(event => {
+            if (event.affectsConfiguration('shinobi.nuget.includePrerelease') || event.affectsConfiguration('shinobi.nuget.packageSources')) {
+                this._settingsChanged();
+            }
+        });
         NuGetCustomEditorProvider.instance = this;
     }
 
     dispose(): void {
         this._evaluations.dispose();
+        this._settings.dispose();
         this._lateSources();
         if (this._lateTimer) {
             clearTimeout(this._lateTimer);
@@ -121,6 +130,21 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
         }, 300);
     }
 
+    /** The NuGet settings as they are now, to the open managers (one whose script does not listen yet is told when it does) */
+    private _settingsChanged(): void {
+        for (const entry of this._webviewPanels.values()) {
+            if (this._listening.has(entry.panel.webview)) {
+                this._sendSettings(entry.panel.webview);
+            } else {
+                entry.settingsChanged = true;
+            }
+        }
+    }
+
+    private _sendSettings(webview: vscode.Webview): void {
+        sendToNuGetUi(webview, { type: 'nugetSettings', payload: { includePrerelease: Settings.nugetIncludePrerelease(), manageSources: Settings.nugetPackageSources() } });
+    }
+
     /** New package versions of a project: the open editors show them (once per burst of evaluations) */
     private _packagesEvaluated(projectPath: string): void {
         const version = ProjectItemsService.instance.packagesVersion(projectPath);
@@ -154,7 +178,7 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
         const context = this._getContextFromUri(document.uri);
 
         // Store the webview panel for message handling and refreshes
-        const entry = { panel: webviewPanel, context, includePrerelease: Settings.nugetIncludePrerelease() };
+        const entry: { panel: vscode.WebviewPanel; context: typeof context; includePrerelease: boolean; settingsChanged?: boolean } = { panel: webviewPanel, context, includePrerelease: Settings.nugetIncludePrerelease() };
         this._webviewPanels.set(document.uri.toString(), entry);
 
         // The listeners of this editor go with it
@@ -193,6 +217,10 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
                     this._showLastData(webviewPanel.webview, context, message.payload.includePrerelease);
                     this._showLocalLists(webviewPanel.webview);
                     this.deliverOpenAt(document.uri.toString());
+                    if (entry.settingsChanged) {
+                        entry.settingsChanged = false;
+                        this._sendSettings(webviewPanel.webview);
+                    }
                 }
                 return this._handleMessage(message, context, webviewPanel.webview);
             }
@@ -295,6 +323,10 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
 
                 case 'bulkConsolidatePackages':
                     await handleBulkConsolidatePackages(message, webview, context, this._host);
+                    break;
+
+                case 'getPackageDetails':
+                    await getPackageDetails(message.payload.packageId, webview);
                     break;
 
                 case 'getPackageIcon':
@@ -565,9 +597,10 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
             await ensureActiveSolution();
 
             // Create a virtual document for the NuGet Package Manager
-            const fileName = projectPath
-                ? `NuGet Package Manager - ${path.basename(projectPath, path.extname(projectPath))}.nuget`
-                : 'NuGet Package Manager.nuget';
+            // The tab's title, in VS Code's language; the .nuget picks the editor (customEditors' *.nuget)
+            const fileName = (projectPath
+                ? t('NuGet Package Manager - {0}', path.basename(projectPath, path.extname(projectPath)))
+                : t('NuGet Package Manager')) + '.nuget';
 
             const uri = vscode.Uri.from({ scheme: 'untitled', path: fileName, query: nugetEditorQuery({ type: 'project', target: projectPath || '' }) });
 
@@ -596,9 +629,9 @@ export class NuGetCustomEditorProvider implements vscode.CustomTextEditorProvide
             await ensureActiveSolution();
 
             // Create a virtual document for the Solution NuGet Package Manager
-            const fileName = solutionPath
-                ? `NuGet Package Manager - ${path.basename(solutionPath, path.extname(solutionPath))} Solution.nuget`
-                : 'NuGet Package Manager - Solution.nuget';
+            const fileName = (solutionPath
+                ? t('NuGet Package Manager - {0} Solution', path.basename(solutionPath, path.extname(solutionPath)))
+                : t('NuGet Package Manager - Solution')) + '.nuget';
 
             const uri = vscode.Uri.from({ scheme: 'untitled', path: fileName, query: nugetEditorQuery({ type: 'solution', target: solutionPath || '' }) });
 

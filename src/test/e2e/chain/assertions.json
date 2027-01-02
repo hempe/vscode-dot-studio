@@ -281,6 +281,7 @@
         "build-waits-restore:${label}: the status bar item is gone",
         "build-waits-restore:the build succeeded",
         "build-waits-restore:Shop.Web was built",
+        "build-waits-restore:the C# extension's server is idle (its log quiet for 5 s)",
         "build-waits-restore:the build ran",
         "build-waits-restore:no wait in the log",
         "build-waits-restore:no \"Waiting for the C# extension\" in the status bar",

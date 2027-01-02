@@ -1,6 +1,6 @@
 # Shinobi .NET Studio Documentation
 
-A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visual Studio-style Solution Explorer, NuGet Package Manager, Error List, Test Explorer, templates and Publish for .NET.
+A Visual Studio-style workflow in VS Code and VSCodium: a Visual Studio-style Solution Explorer, NuGet Package Manager, Error List, Test Explorer, templates and Publish for .NET.
 
 One page per area:
 
@@ -47,9 +47,9 @@ From installing to the first build, run and test.
 
 The extension runs on top of an editor, the .NET SDK and a C# extension:
 
-- **VS Code** 1.106 or later, or **VSCodium**, **Positron** / another Open VSX editor (Cursor and Windsurf should work; not tried past their login screens)
+- **VS Code** 1.106 or later, or **VSCodium** or **Positron** (other Open VSX editors are not tested)
 - The **.NET SDK** 8.0 or later; .slnx solutions need 9.0.200 or later
-- A **C# extension**: [C#](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) (`ms-dotnettools.csharp`) in VS Code, or [the open source fork](https://open-vsx.org/extension/muhammad-sammy/csharp) (`muhammad-sammy.csharp`) in VSCodium, Cursor and Windsurf (Microsoft's C# extension and its debugger are licensed only for Visual Studio Code and Visual Studio).
+- A **C# extension**: [C#](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) (`ms-dotnettools.csharp`) in VS Code, or [the open source fork](https://open-vsx.org/extension/muhammad-sammy/csharp) (`muhammad-sammy.csharp`) in VSCodium and other Open VSX editors (Microsoft's C# extension and its debugger are licensed only for Visual Studio Code and Visual Studio).
   - It provides C# editing (IntelliSense, live errors, navigation, refactorings) and the debugger; this extension provides the Visual Studio parts around them.
   - C# Dev Kit is not needed.
 
@@ -62,7 +62,20 @@ On the first install VS Code opens the extension's walkthrough on its Welcome pa
 
 Every change is tested on **Linux and Windows**: the unit tests and every check that drives the real VS Code through its UI (about 150 of them, `src/test/e2e`).
 
-On **macOS** (Apple silicon) the unit tests run too, and a set of those checks for what macOS does differently:
+**Editors and C# extensions.** Tested:
+
+- **VS Code** (Microsoft's, the current release) **with Microsoft's C# extension**: every check, on Linux and Windows (GitHub's CI).
+- **VS Code with the Open VSX C# extension** (`muhammad-sammy.csharp`, netcoredbg): a job of its own on CI runs the checks for what differs with it: the solution loads, the Error List, our refactorings in its language server, F5 with breakpoints, the Debug Console and Exception Settings. On our machines most checks run in Code - OSS (Arch Linux's build of VS Code) with this extension.
+- **VSCodium** (the newest release) **with `muhammad-sammy.csharp`**: one check (`check-vscodium.mjs`), on Linux and Windows. It installs both from the `.vsix` as a user does, then: the warning when the C# extension is missing or turned off, the Solution Explorer, the NuGet manager, F5 stopping at a breakpoint, the live Error List.
+- **Positron**: the same check, on Linux, on our machines only (not on CI).
+
+Not tested: other editors that install from Open VSX.
+
+Microsoft's C# extension is not tested outside Microsoft's VS Code: its license allows it only there.
+
+On **macOS** (Apple silicon): Tested too, but not on every release. Last full run: none yet.
+
+The unit tests run there too, and a set of those checks for what macOS does differently:
 
 - **the keys:** Cmd where VS Code has it, Cmd+Backspace for Delete in the Solution Explorer
 - **paths:** the temp folder is a link there
@@ -74,7 +87,7 @@ The other checks are not run on macOS (GitHub has too few macOS runners for all 
 
 The set (`src/test/e2e/macos-checks.txt`): activation, attach, dev-cert, dotnet-watch.
 
-The other checks moved into the chain (`src/test/e2e/chain`), the checks of the Solution Explorer's tree and of the solution's watchers among them (its side tours S-tree-*, S-fsharp-order and S-odd-paths). The chain runs whole on macOS once per release.
+The other checks moved into the chain (`src/test/e2e/chain`), the checks of the Solution Explorer's tree and of the solution's watchers among them (its side tours S-tree-*, S-fsharp-order and S-odd-paths).
 
 Known on macOS, from those runs (both need a try on a real Mac):
 

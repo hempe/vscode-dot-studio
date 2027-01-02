@@ -69,7 +69,8 @@ export { removeWhenFree } from '../steps-lib.mjs';
 export async function runWith(ctx, command, args, { env = {}, cwd = ctx.at(''), seconds = 300 } = {}) {
     const { spawn } = await import('node:child_process');
     const { homeEnv } = await import('../steps-lib.mjs');
-    return new Promise(resolve => {
+    // measured as a dotnet command (runner/timing.mjs)
+    return (ctx.phase ?? ((kind, fn) => fn()))('dotnet', () => new Promise(resolve => {
         const child = spawn(command, args, { cwd, env: { ...homeEnv(ctx), ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
         let out = '';
         child.stdout.on('data', d => { out += d; });
@@ -77,7 +78,7 @@ export async function runWith(ctx, command, args, { env = {}, cwd = ctx.at(''), 
         const timer = setTimeout(() => { child.kill('SIGKILL'); out += `\n(killed after ${seconds} s)`; }, seconds * 1000);
         child.on('error', error => { clearTimeout(timer); resolve({ code: -1, out: `${out}${error.message}` }); });
         child.on('close', code => { clearTimeout(timer); resolve({ code, out }); });
-    });
+    }), { what: `${command} ${args.slice(0, 3).join(' ')}` });
 }
 
 /**

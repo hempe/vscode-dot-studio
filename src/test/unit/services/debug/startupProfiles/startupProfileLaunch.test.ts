@@ -61,7 +61,7 @@ import { DebugConfigService } from '../../../../../services/debug/debugConfigSer
 import { startupState } from '../../../../../services/debug/startupState';
 import { hasStartupProfileConfiguration } from '../../../../../services/debug/launch/launchFiles';
 import { StartupChoice } from '../../../../../services/debug/startupProfiles/startupChoice';
-import { defaultStartupProject, refreshStartup, selectStartupProfile } from '../../../../../services/debug/startupProfiles/startProfile';
+import { defaultStartupProject, refreshStartup, selectStartupProfile, startupProfilesChanged } from '../../../../../services/debug/startupProfiles/startProfile';
 import { parseJsonc } from '../../../../../core/jsonc';
 
 class Memento {
@@ -367,6 +367,43 @@ describe('startup profiles: the "Startup" launch entry, F5 and Ctrl+F5', () => {
         expect(startupState.project()).toBe(apiPath);
         expect(env.messages).toEqual([expect.stringContaining('F5 starts Api, the first project of the solution that can be started')]);
     }, 60000);
+
+    // PR #220, chain run 52785300314 (7.8): one deletion of Contoso.slnLaunch.user reached the startup state twice, a second later; the
+    // second rewrite came after the user had put launch.json and tasks.json back and wrote tasks.json over them
+    for (const source of ['shared', 'user'] as const) {
+        it(`a ${source} profile file event for what the last rewrite already read writes nothing again; a real change still does`, async () => {
+            startupState.useRewrite(refreshStartup);
+            const file = path.join(env.workspacePath, source === 'shared' ? 'Shop.slnLaunch' : 'Shop.slnLaunch.user');
+            if (source === 'user') {
+                fs.renameSync(path.join(env.workspacePath, 'Shop.slnLaunch'), file);
+            }
+            await StartupChoice.chooseProfile(solutionPath, { name: 'Both', source }, { projectPath: apiPath, framework: 'net10.0', launchProfile: 'https' });
+            await refreshStartup();
+            expect(launchJson().compounds).toEqual([COMPOUND]);
+
+            // Deleted: back to the single startup project
+            fs.rmSync(file);
+            expect(await startupProfilesChanged(file)).toBe(true);
+            expect(launchJson().compounds).toEqual([]);
+            expect(startupState.project()).toBe(apiPath);
+
+            // The user's own tasks.json, then the same deletion reported again: nothing is written
+            const tasksPath = path.join(env.workspacePath, '.vscode', 'tasks.json');
+            const own = '{ "version": "2.0.0", "tasks": [] }\n';
+            fs.writeFileSync(tasksPath, own);
+            expect(await startupProfilesChanged(file)).toBe(false);
+            expect(fs.readFileSync(tasksPath, 'utf8')).toBe(own);
+
+            // The file back: the profile starts again
+            fs.writeFileSync(file, PROFILES);
+            expect(await startupProfilesChanged(file)).toBe(true);
+            expect(launchJson().compounds).toEqual([COMPOUND]);
+            // and its creation reported twice: written once
+            fs.writeFileSync(tasksPath, own);
+            expect(await startupProfilesChanged(file)).toBe(false);
+            expect(fs.readFileSync(tasksPath, 'utf8')).toBe(own);
+        }, 60000);
+    }
 
     it('none of the projects can start: the profile entries go and it says F5 has nothing to start', async () => {
         await StartupChoice.chooseProfile(solutionPath, { name: 'Both', source: 'shared' });

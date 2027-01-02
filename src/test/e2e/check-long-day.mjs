@@ -28,7 +28,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import {
     prepareWorkspace, launch, openSolutionExplorer, settle, check, runCommand, contextMenu, expandPath, rowInfo, solutionToolbar,
-    openNuGetManager, closeActiveEditor, findFrame, modal, answerFileDialog, editorTabs, clearToasts, tempRoot, screenshotFailure,
+    openNuGetManager, closeActiveEditor, findFrame, modal, answerFileDialog, editorTabs, clearToasts, tempRoot, screenshotFailure, appFramework,
 } from './lib.mjs';
 import { testingView } from './lib-testing.mjs';
 
@@ -80,7 +80,7 @@ writeFileSync(join(ws.folder, 'src/Shop.Api/LongDay.cs'), longDayText(0));
 rewrite('src/Shop.Api/Program.cs', t => t.replace('app.Run();', 'app.MapGet("/longday", () => Shop.Api.LongDay.Text());\n\napp.Run();'));
 const extraProject = join(ws.folder, 'extra/Shop.Extra/Shop.Extra.csproj');
 mkdirSync(join(ws.folder, 'extra/Shop.Extra'), { recursive: true });
-writeFileSync(extraProject, '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n');
+writeFileSync(extraProject, `<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>${appFramework()}</TargetFramework>\n  </PropertyGroup>\n</Project>\n`);
 writeFileSync(join(ws.folder, 'extra/Shop.Extra/Extra.cs'), 'namespace Shop.Extra;\n\npublic class Extra { }\n');
 const git = (...args) => execFileSync('git', ['-c', 'user.name=Long Day', '-c', 'user.email=long-day@example.invalid', '-c', 'commit.gpgsign=false', ...args], { cwd: ws.folder, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 git('init', '-q', '-b', 'main');

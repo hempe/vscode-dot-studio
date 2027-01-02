@@ -249,7 +249,7 @@ describeMono('DebugConfigService: .NET Framework projects with Mono', () => {
 
         env.monoOk = true;
         await DebugConfigService.startStartupProject(false);
-        expect(env.started).toEqual([{ config: 'Startup', options: { noDebug: false } }]);
+        expect(env.started).toEqual([{ config: { name: 'Startup', type: 'mono', request: 'launch' }, options: { noDebug: false } }]);
     });
 });
 
@@ -273,7 +273,20 @@ describe('DebugConfigService.startStartupProject (Ctrl+F5)', () => {
 
         await DebugConfigService.startStartupProject(true);
 
-        expect(env.started).toEqual([{ config: 'Startup', options: { noDebug: true } }]);
+        expect(env.started).toEqual([{ config: { name: 'Startup', type: 'coreclr', request: 'launch' }, options: { noDebug: true } }]);
+    });
+
+    it('starts the Startup configuration launch.json has now, not by its name (VS Code reads a rewritten launch.json a moment later)', async () => {
+        fs.mkdirSync(path.join(env.workspacePath, '.vscode'));
+        const single = { name: 'Startup', type: 'coreclr', request: 'launch', program: '${workspaceFolder}/Cli/bin/Debug/net11.0/Cli.dll', cwd: '${workspaceFolder}/Cli' };
+        fs.writeFileSync(path.join(env.workspacePath, '.vscode', 'launch.json'), JSON.stringify({ configurations: [single], compounds: [] }));
+        fs.writeFileSync(path.join(env.workspacePath, '.vscode', 'tasks.json'), JSON.stringify({
+            tasks: [{ label: 'StartupPreBuild', args: ['build', 'Cli/Cli.csproj'] }],
+        }));
+
+        await DebugConfigService.startStartupProject(true);
+
+        expect(env.started).toEqual([{ config: single, options: { noDebug: true } }]);
     });
 
     describe('with Hot Reload on Start Without Debugging (#98)', () => {
@@ -299,7 +312,7 @@ describe('DebugConfigService.startStartupProject (Ctrl+F5)', () => {
         it('runs it as usual when dotnet watch cannot (a .NET Framework project)', async () => {
             writeStartup();
             await DebugConfigService.startStartupProject(true, async () => false);
-            expect(env.started).toEqual([{ config: 'Startup', options: { noDebug: true } }]);
+            expect(env.started).toEqual([{ config: { name: 'Startup', type: 'coreclr', request: 'launch' }, options: { noDebug: true } }]);
         });
 
         it('F5 and a startup profile with several projects start as before', async () => {

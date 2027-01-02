@@ -10,6 +10,16 @@ Publish profiles are `Properties/PublishProfiles/<Name>.pubxml` files in Visual 
 - **New profile** adds another (`FolderProfile1`, ...). **Rename**, **Delete** and **Open .pubxml** work on the selected profile.
 - **Editing a profile** changes only the settings you changed; everything else in the file stays.
 
+### Changes on disk
+
+The open tab follows the profile files. A `.pubxml` (or `.pubxml.user`) added, edited or deleted outside the tab shows at once: in another editor, by `git checkout` or `git pull`, by a teammate's Visual Studio.
+
+- **The selected profile** stays selected, with the values from disk.
+- **Settings you are editing** keep what you changed. The fields you did not touch take the values from disk. **Save** writes your changes, **Cancel** drops them.
+- **The selected profile deleted or renamed**: the tab shows the first profile left.
+
+The tab closes when its project leaves the solution, when its project file is deleted, or when the solution closes.
+
 ## Publishing
 
 Pick a profile and **Publish**. It runs `dotnet publish -p:PublishProfile=<Name> --configuration <the profile's configuration>` as a task. The output is in the terminal, errors in the [Error List](error-list.md). When it is done, **Open folder** opens the publish folder.

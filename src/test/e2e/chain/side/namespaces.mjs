@@ -20,6 +20,8 @@
 // new files only by a change of the project file (chapter 2's 2.12). The old checks' 20 s wait for the server is csharpSettled.
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { writeFileWhenFree } from '../../files.mjs';
+import { writeFiles as writeAll } from '../helpers/p7.mjs';
 import { git } from '../runner/checkpoints.mjs';
 import { collapseAll, csharpSettled, fresh, json, recorded, runIn } from '../steps-lib.mjs';
 
@@ -73,14 +75,11 @@ const flat = text => String(text ?? '').replace(/\s+/g, ' ').trim();
  * Writes the files (path in the workspace -> text), then the project files of the projects they are in again with the same text: the C#
  * server takes new files in at a change of the project file (on Windows it did not notice them otherwise, chapter 2's 2.12)
  */
-function writeFiles(ctx, files) {
-    for (const [path, text] of Object.entries(files)) {
-        mkdirSync(dirname(ctx.at(path)), { recursive: true });
-        writeFileSync(ctx.at(path), text);
-    }
+async function writeFiles(ctx, files) {
+    await writeAll(ctx, files);
     for (const project of [CORE_PROJECT, WORKER_PROJECT]) {
         const dir = dirname(project);
-        if (Object.keys(files).some(path => path.startsWith(`${dir}/`))) writeFileSync(ctx.at(project), readFileSync(ctx.at(project), 'utf8'));
+        if (Object.keys(files).some(path => path.startsWith(`${dir}/`))) await writeFileWhenFree(ctx.at(project), readFileSync(ctx.at(project), 'utf8'), { seconds: 60 });
     }
 }
 
@@ -118,6 +117,8 @@ async function start(ctx, path) {
     return tree;
 }
 
+// the question's text as a failure's detail: { timeout: 1000 } where none is expected (the default 30 s wait for a dialog that is not
+// there made each "nothing is asked" step 30 s longer)
 const dialog = ctx => ctx.win.locator('.monaco-dialog-box');
 const dialogText = async ctx => { await dialog(ctx).waitFor({ timeout: 20000 }); return flat(await dialog(ctx).innerText()); };
 const dialogButtons = ctx => dialog(ctx).locator('.dialog-buttons a, .dialog-buttons .monaco-button, .dialog-buttons button').allInnerTexts();
@@ -248,7 +249,7 @@ const dragSteps = [
             const both = await ctx.waitFor(() => has(ctx, 'Shop.Web/Pages/S.cs') && has(ctx, 'Shop.Core/Single/S.cs'), 10);
             ctx.record('file-is-in-both-places', both, `Shop.Web/Pages/S.cs ${has(ctx, 'Shop.Web/Pages/S.cs')}, Shop.Core/Single/S.cs ${has(ctx, 'Shop.Core/Single/S.cs')}`);
             // the old check looked once, 2 s after the drop: a question within 5 s fails
-            ctx.record('and-nothing-is-asked', !await asked(ctx, 5), await dialog(ctx).innerText().catch(() => ''));
+            ctx.record('and-nothing-is-asked', !await asked(ctx, 5), await dialog(ctx).innerText({ timeout: 1000 }).catch(() => ''));
         },
         expect: recorded(['pointer-over-pages-is-copy', 'and-pages-is-highlighted', 'file-is-in-both-places', 'and-nothing-is-asked']),
     },
@@ -280,7 +281,7 @@ const moveSteps = [
             doc: DOC,
         },
         run: async ctx => {
-            writeFiles(ctx, { ...USES, ...SUGGESTION });
+            await writeFiles(ctx, { ...USES, ...SUGGESTION });
             addSettings(ctx, FULL_SOLUTION);
             const tree = await start(ctx, MOVE_PATH);
             await clipboard(ctx, tree, 'Inventory', 'Orders');
@@ -303,7 +304,7 @@ const moveSteps = [
             doc: DOC,
         },
         run: async ctx => {
-            writeFiles(ctx, SUGGESTION);
+            await writeFiles(ctx, SUGGESTION);
             addSettings(ctx, FULL_SOLUTION);
             const tree = await start(ctx, MOVE_PATH);
             await clipboard(ctx, tree, 'Inventory', 'Orders');
@@ -337,7 +338,7 @@ const moveSteps = [
             doc: DOC,
         },
         run: async ctx => {
-            writeFiles(ctx, SUGGESTION);
+            await writeFiles(ctx, SUGGESTION);
             addSettings(ctx, FULL_SOLUTION);
             const tree = await start(ctx, [...MOVE_PATH, 'Single']);
             await clipboard(ctx, tree, 'S.cs', 'Catalog');
@@ -351,7 +352,7 @@ const moveSteps = [
             ctx.record('skip-leaves-the-namespace', ok && await dialog(ctx).count() === 0, kept);
             await ctx.L.expandPath(ctx.win, tree, ['Catalog']);
             await clipboard(ctx, tree, 'Product.cs', 'Pricing', 'c');
-            ctx.record('copy-and-paste-asks-nothing', !await asked(ctx, 5), await dialog(ctx).innerText().catch(() => ''));
+            ctx.record('copy-and-paste-asks-nothing', !await asked(ctx, 5), await dialog(ctx).innerText({ timeout: 1000 }).catch(() => ''));
         },
         expect: recorded(['a-single-cut-file-asks-about', 'with-update-namespace-and-skip', 'skip-leaves-the-namespace', 'copy-and-paste-asks-nothing']),
     },
@@ -363,7 +364,7 @@ const moveSteps = [
             doc: DOC,
         },
         run: async ctx => {
-            writeFiles(ctx, { 'src/Shop.Core/Match/M.cs': cs('Shop.Core.Matched', 'MItem'), ...SUGGESTION });
+            await writeFiles(ctx, { 'src/Shop.Core/Match/M.cs': cs('Shop.Core.Matched', 'MItem'), ...SUGGESTION });
             addSettings(ctx, FULL_SOLUTION);
             const tree = await start(ctx, MOVE_PATH);
             await ctx.waitFor(async () => await ctx.L.rowByName(tree, 'Match').count() > 0, 30);
@@ -383,7 +384,7 @@ const moveSteps = [
             };
             await rename('Match', 'Matched');
             const renamed = await ctx.waitFor(() => existsSync(ctx.at('src/Shop.Core/Matched/M.cs')), 15);
-            ctx.record('a-rename-that-fits-the-namespaces', renamed && !await asked(ctx, 6), `renamed ${renamed}; ${await dialog(ctx).innerText().catch(() => '')}`);
+            ctx.record('a-rename-that-fits-the-namespaces', renamed && !await asked(ctx, 6), `renamed ${renamed}; ${await dialog(ctx).innerText({ timeout: 1000 }).catch(() => '')}`);
             await rename('Catalog', 'Products');
             const text = await dialogText(ctx);
             ctx.record('a-rename-that-does-not-fit', /2 C# files have a namespace that does not match their new folder/.test(text), text);
@@ -402,7 +403,7 @@ const moveSteps = [
         },
         run: async ctx => {
             const { win, L } = ctx;
-            writeFiles(ctx, { ...USES_BOTH, ...IDE0130 });
+            await writeFiles(ctx, { ...USES_BOTH, ...IDE0130 });
             const tree = await start(ctx, MOVE_PATH);
             const settled = await csharpSettled(ctx, 300);
             const log = csharpLog(ctx);
@@ -451,26 +452,22 @@ const syncOnSteps = [
         run: async ctx => {
             const { win, L } = ctx;
             ctx.state.syncBase = git(ctx.ws.folder, ['rev-parse', 'HEAD']).trim();
-            writeFiles(ctx, { ...IDE0130, ...BILLING, ...WORKER, ...BULK });
+            await writeFiles(ctx, { ...IDE0130, ...BILLING, ...WORKER, ...BULK });
             const tree = await start(ctx, MOVE_PATH);
             await csharpSettled(ctx, 300);
             const fineBefore = statSync(ctx.at('src/Shop.Core/Billing/Fine.cs')).mtimeMs;
-            // the files the progress names, watched in the window
-            await win.evaluate(() => {
-                window.__files = [];
-                new MutationObserver(() => {
-                    for (const toast of document.querySelectorAll('.notification-toast')) {
-                        const match = /\d+ of \d+: [^\s]+\.cs/.exec(toast.textContent ?? '');
-                        if (match && !window.__files.includes(match[0])) window.__files.push(match[0]);
-                    }
-                }).observe(document.body, { childList: true, subtree: true, characterData: true });
-            });
+            // the files the progress names: from the extension's log (it logs each progress message), not sampled in the window: the
+            // last one shows only a moment before the summary replaces it
+            const { extensionLog } = await import('../../cpm-lib.mjs');
+            const logBefore = extensionLog(ctx.ws).length;
+            const progressLines = () => extensionLog(ctx.ws).slice(logBefore).map(line => /Sync Namespaces progress: (\d+ of \d+: .*)$/.exec(line)?.[1]).filter(Boolean);
             await ctx.waitFor(async () => await L.rowByName(tree, 'Billing').count() > 0, 30);
             const first = await syncWhenLoaded(ctx, tree, 'Billing', summary => /Synced namespaces/.test(summary));
             ctx.record('sync-namespaces-on-a-folder-asks', /Sync namespaces of 3 files in Billing/.test(first?.question ?? ''), first?.question);
             ctx.record('the-summary-counts-2-of-3', /Synced namespaces in 2 of 3 files/.test(first?.summary ?? '') && !/failed/.test(first?.summary ?? ''), first?.summary);
-            const named = await win.evaluate(() => window.__files);
-            ctx.record('the-progress-named-the-files', named.some(text => /of 3: .*Invoice\.cs/.test(text)) && named.some(text => /of 3: .*TaxRule\.cs/.test(text)), json(named));
+            const namesBoth = lines => lines.some(text => /of 3: .*Invoice\.cs/.test(text)) && lines.some(text => /of 3: .*TaxRule\.cs/.test(text));
+            await ctx.waitFor(() => namesBoth(progressLines()), 10, 250); // the log reaches its file a moment after the summary
+            ctx.record('the-progress-named-the-files', namesBoth(progressLines()), json(progressLines()));
             const invoice = await ctx.file('src/Shop.Core/Billing/Invoice.cs', /^namespace Shop\.Core\.Billing;\r?$/m, 30);
             ctx.record('the-file-scoped-namespace-is-changed', invoice.ok, invoice.text);
             const tax = await ctx.file('src/Shop.Core/Billing/Tax/TaxRule.cs', t => /^namespace Shop\.Core\.Billing\.Tax\s*\{/m.test(t) && /public class TaxRule/.test(t), 30);
@@ -540,7 +537,7 @@ const syncOnSteps = [
         expect: recorded(['the-run-of-25-files-gets', 'cancel-stops-it-the-summary-says', 'the-files-after-that-keep-their']),
     },
     {
-        id: `${ID}.15`, title: 'Clean-up: the files of the Sync Namespaces steps are gone again', budget: 90,
+        id: `${ID}.15`, title: 'Clean-up: the files of the Sync Namespaces steps are gone again', budget: 90, cleanup: `${ID}.11`,
         tour: { do: '(the sample as before S-namespaces.11: its files deleted, the changed ones put back)', expect: 'No Billing, Bulk, Jobs or .editorconfig left.' },
         run: async ctx => {
             await fresh(ctx);
@@ -570,7 +567,7 @@ const syncOffStep = {
     },
     run: async ctx => {
         const { win, L } = ctx;
-        writeFiles(ctx, { ...NO_IDE0130, ...BILLING });
+        await writeFiles(ctx, { ...NO_IDE0130, ...BILLING });
         const tree = await start(ctx, MOVE_PATH);
         await csharpSettled(ctx, 300);
         await ctx.waitFor(async () => await L.rowByName(tree, 'Probe').count() > 0, 30);
@@ -612,7 +609,7 @@ export function withoutCSharpSteps([moveId, syncId]) {
             },
             run: async ctx => {
                 const { win, L } = ctx;
-                writeFiles(ctx, { ...SHARED, ...USES_BOTH, ...IDE0130 });
+                await writeFiles(ctx, { ...SHARED, ...USES_BOTH, ...IDE0130 });
                 const tree = await start(ctx, MOVE_PATH);
                 await ctx.waitFor(async () => await L.rowByName(tree, 'Inventory').count() > 0, 30);
                 await clipboard(ctx, tree, 'Inventory', 'Orders');
@@ -629,7 +626,7 @@ export function withoutCSharpSteps([moveId, syncId]) {
             id: syncId, title: 'Without a C# extension Sync Namespaces asks to install one', budget: 120, detour: true,
             tour: { do: 'Without a C# extension: right-click **Billing** of Shop.Core > **Sync Namespaces**.', expect: '"Sync Namespaces needs a C# extension. Install..."', doc: SYNC_DOC },
             run: async ctx => {
-                writeFiles(ctx, { ...IDE0130, ...BILLING });
+                await writeFiles(ctx, { ...IDE0130, ...BILLING });
                 const tree = await start(ctx, MOVE_PATH);
                 await ctx.waitFor(async () => await ctx.L.rowByName(tree, 'Billing').count() > 0, 30);
                 await ctx.L.contextMenu(ctx.win, tree, 'Billing', ['Sync Namespaces']);
@@ -654,7 +651,7 @@ export default {
                 doc: DOC,
             },
             run: async ctx => {
-                writeFiles(ctx, SHARED);
+                await writeFiles(ctx, SHARED);
                 await start(ctx, ['Contoso', 'src', 'Shop.Core']);
                 await csharpSettled(ctx, 300);
             },

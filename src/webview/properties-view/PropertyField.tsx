@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PropertyOrigin, PropertyStatus, ProjectPropertiesRequest } from '../../types/projectProperties';
 import { FRAMEWORKS_TAG, type PropertyDefinition } from '../../services/project/properties/propertyCatalog';
 import { Select } from '../shared/Select';
@@ -77,6 +77,27 @@ export const PropertyField: React.FC<Props> = ({ definition, status, projectPath
             document.getElementById(id)?.focus();
         }
     }, [unlocked, id]);
+    // A fresh status can take away the focused button (Edit anyway once MSBuild answers, Override here once written): the focus
+    // goes to the field's control, or its first remaining button while the control is disabled, not to the page (also for the
+    // Show in project file of a refusal that a later write cleared)
+    const controls = useRef<HTMLDivElement>(null);
+    const focusedButton = useRef<HTMLElement | null>(null);
+    useLayoutEffect(() => {
+        const gone = focusedButton.current;
+        if (!gone || gone.isConnected) {
+            return;
+        }
+        focusedButton.current = null;
+        if (document.activeElement && document.activeElement !== document.body) {
+            return;
+        }
+        const control = document.getElementById(id) as (HTMLElement & { disabled?: boolean }) | null;
+        const target = control && !control.disabled ? control : controls.current?.querySelector<HTMLElement>('button:not(:disabled)');
+        target?.focus();
+    });
+    const onFocus = (event: React.FocusEvent) => {
+        focusedButton.current = event.target instanceof HTMLButtonElement && event.target.id !== id ? event.target : null;
+    };
     const open = (file: string, line?: number) => post(line === undefined ? { type: 'openFile', file } : { type: 'openFile', file, line });
 
     let control: React.ReactNode;
@@ -119,7 +140,7 @@ export const PropertyField: React.FC<Props> = ({ definition, status, projectPath
                 <label htmlFor={id}>{label}</label>
                 <span className="pp-tag">{definition.tag}</span>
             </div>
-            <div className="pp-body">
+            <div className="pp-body" ref={controls} onFocus={onFocus}>
                 <div className="pp-control">
                     {control}
                     <span className={`pp-badge origin-${status.origin}`}>{badges()[status.origin]}</span>

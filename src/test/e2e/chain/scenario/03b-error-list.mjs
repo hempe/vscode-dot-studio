@@ -6,6 +6,7 @@
 // main process (Electron's shell.openExternal replaced) instead of a browser starting. The last step takes Broken.cs out and builds again.
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { generatorsNotLoaded221 } from '../../lib/sdk.mjs';
 import { fresh, json, recorded } from '../steps-lib.mjs';
 import { build, codes, errorList, openedAt, openedUrls, recordOpenedUrls, statusBarText, statusText, toggles } from '../helpers/p3.mjs';
 
@@ -23,6 +24,15 @@ async function shownList(ctx, count = 2) {
 }
 const marked = async ctx => (await ctx.tree()).locator('.node-name.diagnostic-warning').count().catch(() => 0);
 const rowOf = (list, code) => list.locator('tbody tr.row', { hasText: code });
+/**
+ * #221: with a source-built .NET SDK 11 (some Linux distributions' packages), on a .NET 11 project the C# language server (on the .NET 10
+ * runtime) cannot load .NET 11's source generators, so the editor adds CS8795 and CS9113 for Shop.Worker's [LoggerMessage] method to
+ * the build's two warnings: the slugs that count the rows are a known issue there. Microsoft's SDK builds the generators so the server
+ * loads them: there they count (lib/sdk.mjs generatorsNotLoaded221 reads the targeting pack's generators)
+ */
+const generatorsNotRun = (ctx, ...slugs) => {
+    if (generatorsNotLoaded221(ctx.L.appFrameworkMajor())) for (const slug of slugs) ctx.knownIssue(slug, 221, 'the language server on .NET 10 does not run the source-built SDK 11\'s source generators (CS8795, CS9113 in Shop.Worker)');
+};
 /** VS Code's question before it opens a website that is not trusted (in the page: window.dialogStyle custom): Open */
 const pressOpen = async ctx => { const ask = await ctx.L.modal(ctx.win, 5); if (ask) await ask.press('Open'); return ask; };
 /**
@@ -78,6 +88,7 @@ export default {
                 const filterButton = column => el.getByRole('button', { name: `Filter ${column}`, exact: true });
                 const menu = el.locator('.menu[role=group]');
                 const closeMenu = async () => { await el.getByLabel('Search Error List').click(); await menu.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {}); };
+                generatorsNotRun(ctx, 'untick-hides-rows', 'select-all-brings-back');
                 for (const [column, value, left] of [['Code', 'CS0168', ['CS8602']], ['File', join('Orders', 'Order.cs'), ['CS8602']], ['Project', undefined, []]]) {
                     await filterButton(column).click();
                     await menu.locator('label').first().waitFor({ timeout: 5000 }).catch(() => {});
@@ -134,6 +145,7 @@ export default {
             run: async ctx => {
                 const el = await shownList(ctx);
                 await ctx.waitFor(async () => await marked(ctx) > 0, 30, 250);
+                generatorsNotRun(ctx, 'warnings-off-empty', 'warnings-on-back');
                 await el.locator('.toolbar .toggle', { hasText: 'Warnings' }).click();
                 ctx.record('warnings-off-empty', await ctx.waitFor(async () => (await codes(el)).length === 0, 10, 200), json(await codes(el)));
                 ctx.record('warnings-off-no-markers', await ctx.waitFor(async () => await marked(ctx) === 0, 10, 200), `${await marked(ctx)} marked`);
@@ -180,9 +192,10 @@ export default {
                     ctx.record('hint-says-1-warning', hint, await hintLink.innerText({ timeout: 2000 }).catch(() => '(no hint)'));
                     await hintLink.click();
                 } finally {
-                    await tree.addStyleTag({ content: PASS_THROUGH });
+                    await ctx.L.addStyle(tree, PASS_THROUGH, 'pw-hint-pass-through');
                 }
                 const chip = el.locator('.toolbar .toggle.scope');
+                generatorsNotRun(ctx, 'chip-click-whole-solution');
                 ctx.record('narrows-to-orders', await ctx.waitFor(async () => json(await codes(el)) === '["CS0168"]', 15, 250), json(await codes(el)));
                 ctx.record('chip-names-orders', (await chip.innerText({ timeout: 2000 }).catch(() => '')).trim() === 'Warnings in Orders', await chip.innerText({ timeout: 2000 }).catch(() => '(no chip)'));
                 ctx.record('toggles-count-node', (await toggles(el)).some(text => /^1 Warning$/.test(text)), json(await toggles(el)));
@@ -265,7 +278,7 @@ export default {
                     await hintName.click();
                     ctx.record('name-lists-all-four', await ctx.waitFor(async () => (await codes(el)).length === 4 && await chipText() === 'Shop.Core', 15, 250), `${json(await codes(el))} ${await chipText()}`);
                 } finally {
-                    await tree.addStyleTag({ content: PASS_THROUGH });
+                    await ctx.L.addStyle(tree, PASS_THROUGH, 'pw-hint-pass-through');
                 }
                 await chip.click();
                 ctx.record('chip-whole-solution', await ctx.waitFor(async () => await chip.count() === 0 && (await codes(el)).length === 4, 15, 250), json(await codes(el)));
@@ -409,7 +422,7 @@ export default {
             expect: recorded(['go-to-location', 'at-line-6']),
         },
         {
-            id: '3.33', title: 'Clean-up: Broken.cs gone, built again (0 errors, 2 warnings)', budget: 360,
+            id: '3.33', title: 'Clean-up: Broken.cs gone, built again (0 errors, 2 warnings)', budget: 360, cleanup: '3.23',
             tour: { do: '(the sample as it was: Broken.cs deleted, **Ctrl+Shift+B**)', expect: 'The status bar item says 0 errors and 2 warnings.' },
             run: async ctx => {
                 await fresh(ctx);

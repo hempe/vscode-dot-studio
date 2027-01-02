@@ -18,7 +18,8 @@ const PACKAGES = [['Newtonsoft.Json', '12.0.1'], ['WindowsAzure.Storage', '9.3.3
 
 /** The solution's NuGet manager: the open one, else opened from the palette */
 async function solutionManager(ctx) {
-    const open = await ctx.L.findFrame(ctx.win, /Browse\s+Installed\s+Updates/, 3).catch(() => undefined);
+    // one look: a manager left open by the step before is loaded already (3 s of looking cost every step that starts without one)
+    const open = await ctx.L.findFrame(ctx.win, /Browse\s+Installed\s+Updates/, 0.5).catch(() => undefined);
     if (open) return open;
     await ctx.L.clearToasts(ctx.win);
     return ctx.L.openNuGetManager(ctx.win);
@@ -169,8 +170,9 @@ export default {
                 ctx.record('updates-shows-the-labels-too', await waitText(ctx, manager, /Newtonsoft\.Json[\s\S]{0,400}?vulnerable: high/i, 60));
                 await manager.getByRole('tab', { name: 'Installed' }).click();
                 await manager.locator('span[title="Refresh"] button').click();
-                // (the lists reload: the labels go and come back)
-                await ctx.waitFor(async () => !/Newtonsoft\.Json[\s\S]{0,400}?vulnerable: high/i.test(await bodyText(manager)), 5, 200);
+                // (the lists reload: the labels go and come back. They did not visibly go in 2026-12-29's run, so this ran its whole
+                // 5 s; 2 s is enough to see a reload start)
+                await ctx.waitFor(async () => !/Newtonsoft\.Json[\s\S]{0,400}?vulnerable: high/i.test(await bodyText(manager)), 2, 200);
                 ctx.record('after-refresh-the-labels-come-back', await waitText(ctx, manager, /Newtonsoft\.Json[\s\S]{0,400}?vulnerable: high/i, 60));
             },
             expect: recorded(['the-solution-explorer-has-rows', 'the-solution-explorer-allows-no-unsafe-eval', 'the-manager-opens', 'the-manager-allows-no-unsafe-eval',
@@ -396,7 +398,7 @@ export default {
                 'no-content-security-policy-message-in-the-console', 'no-securitypolicyviolation-in-the-webviews', 'a-violation-made-on-purpose-is-heard']),
         },
         {
-            id: '4.34', title: 'Clean-up: Shop.Core, Shop.Worker and Contoso.slnx as in the sample, no Shop.Legacy; restored', budget: 420,
+            id: '4.34', title: 'Clean-up: Shop.Core, Shop.Worker and Contoso.slnx as in the sample, no Shop.Legacy; restored', budget: 420, cleanup: '4.28',
             tour: { do: '(the sample as it was: the packages and Shop.Legacy taken out, `dotnet restore`)', expect: 'The solution restores.' },
             run: async ctx => {
                 await fresh(ctx);

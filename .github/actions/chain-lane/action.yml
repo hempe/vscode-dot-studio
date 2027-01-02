@@ -17,7 +17,7 @@ inputs:
     description: PW_BUDGET, the whole run's time limit in minutes
     required: true
   env:
-    description: The lane's own environment as a JSON object (lanes.json `env`, e.g. {"PW_TFM":"net10.0"})
+    description: The lane's own environment as a JSON object (lanes.json `env`, PW_TFM of the tfm input; e.g. {"PW_TFM":"net10.0"})
     required: false
     default: '{}'
   csharp:
@@ -99,7 +99,7 @@ runs:
       shell: bash
       run: sudo apt-get update && sudo apt-get install -y xdotool
 
-    # The lane's own environment (lanes.json: chapter 7's PW_TFM=net10.0)
+    # The lane's own environment (lanes.json `env`, and PW_TFM from the workflows' tfm input)
     - name: The lane's environment
       shell: bash
       env:
@@ -116,6 +116,8 @@ runs:
         CHAPTERS: ${{ inputs.chapters }}
         PW_BUDGET: ${{ inputs.budget }}
         PW_LOG: ${{ inputs.log }}
+        # a RESOURCES line a minute (free memory and disk, the biggest and busiest processes: run-check.mjs, resources.mjs)
+        PW_RESOURCES: 60
         LANE: ${{ inputs.name }}
       run: |
         mkdir -p "$CHAIN_OUT" "$CHAIN_CHECKPOINTS"
@@ -134,7 +136,7 @@ runs:
           if [ -n "$winpid" ]; then
             ( sleep "$(( (limit + 1) * 60 ))"
               echo "::error::the chain still runs a minute after its limit of $limit min: its process tree is killed"
-              taskkill //F //T //PID "$winpid" ) >> "$log" 2>&1 &
+              timeout 120 node "$GITHUB_WORKSPACE/src/test/e2e/lib/process-tree.mjs" kill "$winpid" || taskkill //F //PID "$winpid" ) >> "$log" 2>&1 &
             watchdog=$!
           fi
         fi

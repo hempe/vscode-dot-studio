@@ -18,6 +18,7 @@ import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { json, recorded, runIn, tfm } from '../steps-lib.mjs';
+import { writeFileWhenFree } from '../../files.mjs';
 import { brief, hasResult, testing, writeFiles } from '../helpers/p7.mjs';
 import {
     breakpointHere, continueUntilGone, cursorLine, endDebugging, focusFile, FX_FILES, FX_LINE, FX_TESTS, hasMono, jsonFile, messages, outputText, pausedAt,
@@ -33,9 +34,9 @@ async function restore(ctx, solution) {
     if (out.code !== 0) ctx.note(`dotnet restore ${solution}: ${out.out.slice(-600)}`);
 }
 /** Adds projects to NetFramework.slnx (from outside, as another editor would) */
-function addToSlnx(ctx, paths) {
+async function addToSlnx(ctx, paths) {
     const slnx = ctx.at('NetFramework.slnx');
-    writeFileSync(slnx, readFileSync(slnx, 'utf8').replace('</Solution>', `${paths.map(p => `  <Project Path="${p}" />\n`).join('')}</Solution>`));
+    await writeFileWhenFree(slnx, readFileSync(slnx, 'utf8').replace('</Solution>', `${paths.map(p => `  <Project Path="${p}" />\n`).join('')}</Solution>`));
 }
 
 /**
@@ -57,7 +58,7 @@ async function netFramework(ctx, format) {
     if (packed.code !== 0) throw new Error(`dotnet pack Fx.Pkg: ${packed.out.slice(-600)}`);
     const feed = await L.startFeed(join(feedDir, 'packages'));
     try {
-        writeFiles(ctx, { 'nuget.config': `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <add key="Local" value="${feed.url}" allowInsecureConnections="true" />\n  </packageSources>\n</configuration>\n` });
+        await writeFiles(ctx, { 'nuget.config': `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <packageSources>\n    <add key="Local" value="${feed.url}" allowInsecureConnections="true" />\n  </packageSources>\n</configuration>\n` });
         await restore(ctx, solution);
         const tree = await ctx.tree();
 
@@ -163,7 +164,7 @@ const CLR_PROJECT = (properties, packages = '') => `<Project Sdk="Microsoft.NET.
 `;
 /** Legacy.App as check-net-framework-clr.mjs writes it, restored, set as the startup project */
 async function clrSetup(ctx) {
-    writeFiles(ctx, {
+    await writeFiles(ctx, {
         'Legacy.App/Program.cs': CLR_PROGRAM(ctx.at('size.txt')),
         'Legacy.App/Native.cs': NATIVE_NONE,
         'Legacy.App/Legacy.App.csproj': CLR_PROJECT(''),
@@ -201,8 +202,8 @@ class Program
 async function net472(ctx) {
     const { win } = ctx;
     const started = Date.now();
-    writeFiles(ctx, FX_FILES);
-    addToSlnx(ctx, ['Fx/Fx.XUnit2/Fx.XUnit2.csproj', 'Fx/Fx.XUnit3/Fx.XUnit3.csproj']);
+    await writeFiles(ctx, FX_FILES);
+    await addToSlnx(ctx, ['Fx/Fx.XUnit2/Fx.XUnit2.csproj', 'Fx/Fx.XUnit3/Fx.XUnit3.csproj']);
     await restore(ctx, 'NetFramework.slnx');
     const t = await testing(ctx);
     await t.show();
@@ -327,7 +328,6 @@ export default {
             },
             run: async ctx => {
                 const { win, L } = ctx;
-                const { writeFileWhenFree } = await import('../../files.mjs');
                 const sizeFile = ctx.at('size.txt');
                 const project = ctx.at('Legacy.App/Legacy.App.csproj');
                 const size = () => { try { return readFileSync(sizeFile, 'utf8').trim() || undefined; } catch { return undefined; } };
@@ -403,7 +403,7 @@ export default {
                 const { win, L } = ctx;
                 const started = ctx.at('started.json');
                 const project = ctx.at('Legacy.App/Legacy.App.csproj');
-                writeFiles(ctx, {
+                await writeFiles(ctx, {
                     'Legacy.App/Program.cs': MONO_PROGRAM(started),
                     'Legacy.App/Properties/launchSettings.json': JSON.stringify({
                         profiles: { 'Legacy.App': { commandName: 'Project', commandLineArgs: 'one "two words"', environmentVariables: { MARKER: 'from-profile' } } },
@@ -437,7 +437,7 @@ export default {
                 ctx.record('ctrl-f5-no-debugger', out?.debuggerAttached === false, json(out));
                 ctx.record('ctrl-f5-marker-args', out?.marker === 'from-profile' && args(out), json(out));
 
-                writeFileSync(project, readFileSync(project, 'utf8').replace('<TargetFramework>net48</TargetFramework>', `<TargetFrameworks>net48;${tfm()}</TargetFrameworks>`));
+                await writeFileWhenFree(project, readFileSync(project, 'utf8').replace('<TargetFramework>net48</TargetFramework>', `<TargetFrameworks>net48;${tfm()}</TargetFrameworks>`));
                 ctx.record('rewritten', await ctx.waitFor(() => startupOf(ctx)?.type === 'coreclr', 90), json(startupOf(ctx)));
                 out = await run('F5');
                 ctx.record('multi-coreclr', startupOf(ctx)?.type === 'coreclr' && (startupOf(ctx)?.program ?? '').includes(tfm()), json(startupOf(ctx)));
@@ -493,7 +493,7 @@ export default {
                 const hasRuntime = major => new RegExp(`^Microsoft\\.NETCore\\.App ${major}\\.`, 'm').test(runtimes);
                 const runs = { 'net8.0': hasRuntime(8), 'net9.0': hasRuntime(9), net472: windows || hasMono() };
                 ctx.note(`runtimes: ${json(runs)}`);
-                writeFiles(ctx, {
+                await writeFiles(ctx, {
                     'Multi/UnitTests/UnitTests.csproj': `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFrameworks>net8.0;net9.0;net472</TargetFrameworks>
@@ -510,7 +510,7 @@ export default {
 `,
                     'Multi/UnitTests/CalculatorTests.cs': MULTI_TESTS,
                 });
-                addToSlnx(ctx, ['Multi/UnitTests/UnitTests.csproj']);
+                await addToSlnx(ctx, ['Multi/UnitTests/UnitTests.csproj']);
                 await restore(ctx, 'NetFramework.slnx');
                 const frameworks = ['net8.0', 'net9.0', 'net472'];
                 const item = framework => `UnitTests (${framework})`;

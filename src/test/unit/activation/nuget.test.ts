@@ -3,6 +3,10 @@
 const mockOpenListeners: ((document: unknown) => void)[] = [];
 const mockEditors: { viewType: string; provider: { resolveCustomTextEditor(...args: unknown[]): Promise<unknown> }; dispose: Mock }[] = [];
 const mockOpenDocuments: unknown[] = [];
+const mockConfigListeners: ((event: { affectsConfiguration(section: string): boolean }) => void)[] = [];
+/** A settings change of `setting`, as VS Code reports it (a parent section is affected too) */
+const mockChangeSetting = (setting: string) => [...mockConfigListeners].forEach(listener =>
+    listener({ affectsConfiguration: section => setting === section || setting.startsWith(`${section}.`) }));
 
 vi.mock('vscode', () => ({
     workspace: {
@@ -12,6 +16,10 @@ vi.mock('vscode', () => ({
             return { dispose: () => mockOpenListeners.splice(mockOpenListeners.indexOf(listener), 1) };
         },
         getConfiguration: () => ({ get: (_key: string, fallback?: unknown) => fallback }),
+        onDidChangeConfiguration: (listener: (event: { affectsConfiguration(section: string): boolean }) => void) => {
+            mockConfigListeners.push(listener);
+            return { dispose: () => mockConfigListeners.splice(mockConfigListeners.indexOf(listener), 1) };
+        },
     },
     window: {
         registerCustomEditorProvider: (viewType: string, provider: never) => {
@@ -65,6 +73,7 @@ beforeEach(() => {
     mockOpenListeners.length = 0;
     mockEditors.length = 0;
     mockOpenDocuments.length = 0;
+    mockConfigListeners.length = 0;
 });
 
 describe('projectFileNuGetOnOpen', () => {
@@ -147,5 +156,21 @@ describe('registerNuGet', () => {
         registerNuGet(deps);
         expect(packageUpdateNote('/repo/Web/Web.csproj', 'Serilog')).toBeUndefined();
         expect(deps.outdatedForTree).not.toHaveBeenCalled();
+    });
+
+    // The notes are read when the tree shows a project's packages: an open Solution Explorer shows them again when the setting changes
+    // (it kept "4.3.0 available" after the setting was turned off, and showed none after it was turned on, until something else refreshed)
+    it.each([true, false])('shinobi.nuget.checkForUpdates turned %s: the open Solution Explorer shows the packages again', on => {
+        const { deps } = fakeDeps({ checkForUpdates: vi.fn(() => on) });
+        registerNuGet(deps);
+        deps.refreshTree.mockClear();
+        mockChangeSetting('shinobi.nuget.includePrerelease');
+        expect(deps.refreshTree).not.toHaveBeenCalled();
+        mockChangeSetting('shinobi.nuget.checkForUpdates');
+        expect(deps.refreshTree).toHaveBeenCalledTimes(1);
+        // released with the extension
+        expect(deps.subscriptions.length).toBeGreaterThan(0);
+        deps.subscriptions.forEach(subscription => subscription.dispose());
+        expect(mockConfigListeners).toHaveLength(0);
     });
 });

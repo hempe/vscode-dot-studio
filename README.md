@@ -2,16 +2,15 @@
 
 # Shinobi .NET Studio
 
-**A Visual Studio-style workflow in VS Code, VSCodium, Cursor and Windsurf: a Visual Studio-style Solution Explorer, NuGet Package Manager, Error List, Test Explorer, project templates and Publish.**
+**A Visual Studio-style workflow in VS Code and VSCodium: a Visual Studio-style Solution Explorer, NuGet Package Manager, Error List, Test Explorer, project templates and Publish.**
 
 For .NET developers who want to leave Visual Studio (and Windows) behind without relearning their daily work: a tree and context menus modelled on Visual Studio's, and Visual Studio's keys where they do not clash with VS Code's.
 
 **Why:** free and MIT licensed, for any team size, and no C# Dev Kit needed.
 
 - **C# Dev Kit:** [its license](https://aka.ms/vs/csdevkit/license) allows it only in Microsoft's VS Code (and vscode.dev and Codespaces). Organizations with more than 250 PCs or users or USD 1 million revenue need a Visual Studio subscription for it.
-- **This extension:** runs in VS Code, VSCodium and Positron, and should run in the other editors that install extensions from Open VSX, such as Cursor and Windsurf\*. There a Solution Explorer, NuGet manager and Test Explorer need nothing but the open source C# extension.
+- **This extension:** runs in VS Code, VSCodium and Positron (other editors that install extensions from Open VSX are not tested). There a Solution Explorer, NuGet manager and Test Explorer need nothing but the open source C# extension.
 
-<sub>\* Not tried past their login screens: both need an account. The extension loads in both (Cursor 3.29, Windsurf 3.12, November 2026). If you use one, an [issue](https://github.com/hempe/vscode-dot-studio/issues) saying what works is welcome.</sub>
 
 **Website:** [hempe.github.io/vscode-dot-studio](https://hempe.github.io/vscode-dot-studio/): the features, how they compare with Visual Studio, and the checks behind each release.
 
@@ -40,9 +39,9 @@ Some features build on [C# Solution Explorer](https://github.com/Jomblebee/cshar
 
 ### Languages
 
-The interface is localized in English and Simplified Chinese. It follows VS Code's display language, so nothing has to be configured: with a Chinese VS Code the commands, settings, views and messages are Chinese.
+The interface is localized in English, German, Spanish, Brazilian Portuguese and Simplified Chinese. It follows VS Code's display language, so nothing has to be configured: with a German, Spanish, Brazilian Portuguese or Chinese VS Code the commands, settings, views and messages are in that language, in Visual Studio's own words for it (Projektmappen-Explorer, Explorador de soluciones, Gerenciador de Soluções).
 
-`package.nls.json` and `package.nls.zh-cn.json` hold the manifest strings, `l10n/bundle.l10n*.json` the messages and the webviews' strings. A new language is two files, see [CONTRIBUTING.md](CONTRIBUTING.md#translations).
+`package.nls.json` and `package.nls.<language>.json` hold the manifest strings, `l10n/bundle.l10n*.json` the messages and the webviews' strings. A new language is two files, see [CONTRIBUTING.md](CONTRIBUTING.md#translations).
 
 ### Solution Explorer
 
@@ -327,12 +326,12 @@ Choices are asked in a form in the editor area; Esc or Cancel changes nothing, a
 
 What the extension needs to run:
 
-- VS Code 1.106 or later, or VSCodium, Positron or another Open VSX editor (Cursor and Windsurf should work, see above)
+- VS Code 1.106 or later, or VSCodium or Positron ([which editors and C# extensions are tested](docs/README.md#tested-systems); other Open VSX editors are not)
 - The .NET SDK 8.0 or later; `.slnx` solutions need 9.0.200 or later
-- Linux, Windows and macOS: the unit tests run on all three; the checks in the real VS Code all run on Linux and Windows, and on macOS (Apple silicon) a set for what differs there: keys, paths, the keychain, the debugger ([which ones](docs/README.md#tested-systems))
+- Linux, Windows and macOS: the unit tests run on all three; the checks in the real VS Code all run on Linux and Windows, and on macOS (Apple silicon) a set for what differs there: keys, paths, the keychain, the debugger ([which ones](docs/README.md#tested-systems)). macOS: Tested too, but not on every release. Last full run: none yet. Known there, not yet tried on a real Mac: the Open VSX C# extension's debugger may start nothing ([#192](https://github.com/hempe/vscode-dot-studio/issues/192)), and breakpoints may not be hit after Attach to Process and in Debug Test ([#196](https://github.com/hempe/vscode-dot-studio/issues/196)).
 - A C# extension, for editing C# and debugging:
   - in VS Code: [C#](https://marketplace.visualstudio.com/items?itemName=ms-dotnettools.csharp) (`ms-dotnettools.csharp`)
-  - in VSCodium, Cursor, Windsurf and other Open VSX editors: [its open source fork](https://open-vsx.org/extension/muhammad-sammy/csharp) (`muhammad-sammy.csharp`, with the netcoredbg debugger). The license of Microsoft's C# extension and its debugger allows them only in Visual Studio Code and Visual Studio.
+  - in VSCodium and other Open VSX editors: [its open source fork](https://open-vsx.org/extension/muhammad-sammy/csharp) (`muhammad-sammy.csharp`, with the netcoredbg debugger). The license of Microsoft's C# extension and its debugger allows them only in Visual Studio Code and Visual Studio.
   - C# Dev Kit isn't needed.
 
 ## Getting started

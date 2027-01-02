@@ -308,11 +308,14 @@ async function cleanupOpen(ctx, name) {
         await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
         await win.keyboard.type(name);
         try {
-            await L.pickQuick(win, new RegExp(`^${name.split('/').pop().replace(/\./g, '\\.')}\\b`));
+            // 4 s per look, then Quick Open again: its search does not list a file it lacked until it is opened again (9.35 waited 15 s
+            // twice, 34 s, 2026-12-30; the languages' Quick Open showed "No matching results" for 15 s and the file on the next opening)
+            await L.pickQuick(win, new RegExp(`^${name.split('/').pop().replace(/\./g, '\\.')}\\b`), 4);
             break;
         } catch (error) {
+            console.log(`      Quick Open of ${name} (attempt ${attempt}): ${error.message.slice(0, 200)}`);
             await win.keyboard.press('Escape');
-            if (attempt >= 4) throw error;
+            if (attempt >= 10) throw error;
         }
     }
     await until(ctx, async () => (await L.editorTabs(win)).includes(name.split('/').pop()), 10);
@@ -715,7 +718,7 @@ export default {
             capture: gif('site/assets/images/refactor.gif', 'Worker.cs', { box: { x: 470, y: 35, width: 1020, height: 525 } }),
         },
         {
-            id: '9.26', title: 'Clean-up: the sample\'s C# files as in the repository, no editor', budget: 60,
+            id: '9.26', title: 'Clean-up: the sample\'s C# files as in the repository, no editor', budget: 60, cleanup: '9.2',
             tour: { do: '(the sample as it was)', expect: 'Every C# file of src and tests as in the repository.' },
             run: async ctx => {
                 await fresh(ctx);
@@ -998,7 +1001,7 @@ export default {
             expect: recorded(['restore-error', 'show-output']),
         },
         {
-            id: '9.39', title: 'Clean-up: Code Cleanup\'s files and projects gone, the solution and the sample\'s files as before 9.27', budget: 120,
+            id: '9.39', title: 'Clean-up: Code Cleanup\'s files and projects gone, the solution and the sample\'s files as before 9.27', budget: 120, cleanup: '9.27',
             tour: { do: '(the sample as it was)', expect: 'No messy files, no Legacy8 or Broken in Contoso.slnx, every C# file as in the repository.' },
             run: async ctx => {
                 await fresh(ctx);

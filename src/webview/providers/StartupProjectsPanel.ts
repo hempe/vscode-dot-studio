@@ -55,13 +55,20 @@ export class StartupProjectsPanel {
         followActiveSolution(this.host, SolutionService, solution => this.watchSolution(solution), () => void this.postState());
     }
 
-    /** Refreshes the tab when the solution or its profile files change (in Visual Studio, by hand) */
+    /**
+     * Refreshes the tab when the solution or its profile files change (in Visual Studio, by hand), and when a project's
+     * launchSettings.json does (the Launch profile column lists its profiles)
+     */
     private watchSolution(solution: Solution): vscode.Disposable[] {
         const files = slnLaunchPaths(solution.solutionPath);
         const watcher = vscode.workspace.createFileSystemWatcher(
             new vscode.RelativePattern(path.dirname(files.shared), `${path.basename(files.shared)}*`));
+        const launchSettings = vscode.workspace.createFileSystemWatcher('**/Properties/launchSettings.json');
         const changed = () => void this.postState();
-        return [solution.onDidChange(() => this.solutionChanged.trigger()), watcher, watcher.onDidCreate(changed), watcher.onDidChange(changed), watcher.onDidDelete(changed)];
+        return [
+            solution.onDidChange(() => this.solutionChanged.trigger()),
+            ...[watcher, launchSettings].flatMap(each => [each, each.onDidCreate(changed), each.onDidChange(changed), each.onDidDelete(changed)]),
+        ];
     }
 
     private post(message: StartupProjectsMessage): Thenable<boolean> {

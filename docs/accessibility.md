@@ -12,6 +12,7 @@ Every view works without a mouse:
 
   The menu key or Shift+F10 (on macOS too) opens the context menu of the focused node, and the commands' keys (F2, Delete, Alt+Enter...) act on it: [Keyboard shortcuts](keyboard-shortcuts.md).
 - **Tabs and forms:** Tab and Shift+Tab go through every control, and the focused one is outlined. Enter or Space presses a button or ticks a checkbox.
+- **Project Properties:** when MSBuild answers or an override is written, the field's **Edit anyway** or **Override here** button goes away. If it had the focus, the focus moves to the field, not back to the top of the tab.
 - **Dropdowns** of the forms and tabs: Up/Down change the value; Enter, Space or Alt+Down open the list, Up/Down move in it, Enter picks, Escape closes it.
 - **Lists are one Tab stop**, as VS Code's lists and Visual Studio's: Tab goes to the list's current row (the one you last moved to, else the selected or first one) and the next Tab leaves the list; inside it, Up/Down, Home/End and Page Up/Page Down move.
 - **Error List:** Tab reaches the toggles, the search box, the column headers (Enter or Space sorts) and their filters (Escape closes a filter's list), then the rows (one stop) and the links of the focused row. Enter opens the place of the entry.

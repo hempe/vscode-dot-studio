@@ -50,7 +50,7 @@ Problems with IntelliSense, the refactorings and F5, most of them caused by the 
 **"A C# extension is needed" / "F5 debugs with the debugger of a C# extension".** Install the C# extension; it provides the debugger:
 
 - **VS Code:** `ms-dotnettools.csharp`.
-- **VSCodium, Cursor, Windsurf and other Open VSX editors**, where Microsoft's is not licensed: `muhammad-sammy.csharp`.
+- **VSCodium and other Open VSX editors**, where Microsoft's is not licensed: `muhammad-sammy.csharp`.
 
 The first message comes when the solution opens. F5 without a C# extension does not start and asks again in a dialog with **Install ms-dotnettools.csharp** (VS Code's own "Configured debug type 'coreclr' is not supported" no longer shows). Ctrl+F5 runs the startup project without a C# extension (no debugger, its output in the Debug Console).
 
@@ -104,6 +104,8 @@ Ctrl+. still offers the server's own refactorings and the rest of the extension 
 **Start with dotnet watch: a `net10.0` app ends at once with "Could not load file or assembly 'System.Runtime, Version=11.0.0.0'"** ([#132](https://github.com/hempe/vscode-dot-studio/issues/132)). This is a bug in the .NET SDK 11.0.101 of Linux distributions that build it from source: its Hot Reload agent for .NET 10 apps needs .NET 11. Such an SDK is, for example, Arch's `dotnet-sdk`; `dotnet --info` shows a RID such as `arch-x64` instead of `linux-x64`. Microsoft's SDK doesn't have it.
 
 Use Microsoft's SDK, a `global.json` that pins SDK 10, or `<RollForward>LatestMajor</RollForward>` in the project; details in [Run & Debug](run-and-debug.md#hot-reload).
+
+**CS8795 in the editor for a `[LoggerMessage]` method in a .NET 11 project, while the build is fine** ([#221](https://github.com/hempe/vscode-dot-studio/issues/221)). The same kind of SDK: a source-built SDK 11 (some Linux distributions' packages) builds .NET 11's source generators against libraries the C# language server, which runs on .NET 10, can't load. Microsoft's SDK 11 builds them so it can. Use Microsoft's SDK, or ignore the editor's error: building and running are not affected.
 
 ## Using with ReSharper for VS Code
 
@@ -232,8 +234,8 @@ Without the command, open an issue at [github.com/hempe/vscode-dot-studio/issues
 
 What the extension does not do, or does only in part.
 
-- Encrypted NuGet passwords (Windows DPAPI) can be read on Windows only, by the user who saved them (NuGet itself can't read them elsewhere either); the NuGet manager stores a new token as clear text.
-- Publish: Folder and container registry profiles publish; Azure App Service, FTP and IIS profiles, and container profiles built from a Dockerfile, are listed but published from Visual Studio ([Publish](publish.md)).
+- Encrypted NuGet passwords (Windows DPAPI) can be read on Windows only, by the user who saved them (NuGet itself can't read them elsewhere either). A token you enter in VS Code goes to VS Code's Secret Storage, not into a file ([NuGet: tokens in Secret Storage](nuget.md#tokens-in-vs-codes-secret-storage)).
+- Publish: Folder, container registry and Azure App Service profiles publish; FTP and IIS (Web Deploy) profiles, container profiles built from a Dockerfile, and container profiles that deploy to Azure after the push are listed but published from Visual Studio ([Publish](publish.md)).
 - .NET Framework 4.x: SDK-style projects that target it (`net48`, or `net48;net10.0`) show in the tree, build and use the NuGet manager like any other, on Linux too (the SDK supplies the reference assemblies). On Linux and macOS they run and debug with Mono and the Mono Debug extension ([Run & Debug](run-and-debug.md#net-framework-projects-on-linux-and-macos)); on Windows, and for ASP.NET on .NET Framework, use Visual Studio.
 - Old-style (non-SDK) project files and `packages.config` aren't supported.
 

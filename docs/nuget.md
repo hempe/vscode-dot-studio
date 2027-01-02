@@ -26,7 +26,7 @@ By keyboard the tabs are one Tab stop (Left/Right switch tabs), and so is the pa
 
 Above the lists are the package source, **Include prerelease** and **Refresh**; on the right, the details of the selected package.
 
-- **Include prerelease** adds prerelease versions.
+- **Include prerelease** adds prerelease versions. It starts as the setting `shinobi.nuget.includePrerelease` says; changing the setting changes it in the open managers too.
 - **Refresh** (the button right of Include prerelease, on every tab) drops the cached answers of the feeds and reads the lists again, and searches again in Browse. Use it after publishing a package or when a feed was unreachable.
 - **The details pane** shows the description, the versions, the package's authors, tags, project URL and license, and its README. Unlike Visual Studio's, it does not list the package's dependencies.
 
@@ -320,6 +320,8 @@ The Transitive packages section covers every target framework of every project, 
 ### When the labels appear
 
 The labels come from `dotnet list package --vulnerable` and `--deprecated`, which ask your feeds (private feeds that publish vulnerability data included, as NuGet Audit does on restore). So they appear a few seconds after the lists, once per refresh. They need a restored project and the feeds; without them the labels are missing, and the lists work as before.
+
+While a terminal in VS Code runs `dotnet add package`, `dotnet remove package` or `dotnet package add|remove`, the manager does not start these reads; they follow when the command ends. On Windows a project file read at the moment the command writes it made the command fail with "being used by another process". This needs VS Code's shell integration in that terminal (on by default).
 
 A manager that opens again lists the packages of the project files at once (see *A feed that does not answer* under [Private feeds](#private-feeds)), with the labels of the last vulnerability read, which the new read replaces when the feeds have answered (kept in memory for the session). Only in the moment before the project files are read does it show the lists of the last time, read-only, under *Showing the last result while the lists are read again...*.
 
@@ -649,7 +651,7 @@ Credentials in `NuGet.Config` and in `NuGetPackageSourceCredentials_<name>` come
 - *rejected the credentials (HTTP 401)*
 - *TLS (https) failed: ...* (a proxy that replaces certificates, a feed without https)
 
-Installed does not wait for the feeds, as in Visual Studio. It lists the packages and versions the project files and the last restore give at once, each row saying *Loading details...* until the feeds' description, versions and icon arrive. Updates says *Checking 2 package sources...* until the feeds have answered (or their 30 s are up).
+Installed does not wait for the feeds, as in Visual Studio. It lists the packages and versions the project files and the last restore give at once, each row saying *Loading details...* until the feeds' description, versions and icon arrive. A row you select while it waits asks for its own details at once; they show in about a second, before the rest of the list has them. Updates says *Checking 2 package sources...* until the feeds have answered (or their 30 s are up). The progress bar at the top runs meanwhile, also after **Refresh** and with a filter typed in.
 
 Versions and updates of a feed that did not answer stay missing, so an empty Updates tab under that note does not mean up to date.
 

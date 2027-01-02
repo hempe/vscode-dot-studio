@@ -5,9 +5,11 @@ import { join } from 'node:path';
 import * as L from '../../lib.mjs';
 import { checkPose, pose } from './capture.mjs';
 import { firstLine, guard } from './session.mjs';
+import { callSite, timedLib, timing } from './timing.mjs';
 import { addKnownIssue, addNotApplicable, addRecord, earlyRecord, recordOf, undeclaredRecords } from './records.mjs';
 import { systemOf } from './needs.mjs';
 import { withKnownIssue } from './summary.mjs';
+import { HUNG_GRACE_MS, poll } from './poll.mjs';
 
 /**
  * The context a step's `run` and `check` get:
@@ -23,6 +25,8 @@ import { withKnownIssue } from './summary.mjs';
  *   hold(s)         a pause for the viewer of a GIF or the tour video (a result to read): its full time while one is recorded, nothing
  *                   otherwise
  *   cue(name)       marks this moment of the tour video's clip (tour-video.mjs `to`: the clip ends there); nothing otherwise
+ *   pause(ms, why)  a deliberate pause (nothing to wait for), measured as such; never followed by a single assertion
+ *   phase(kind, fn) a part of the step measured as reload, csharp, dotnet or launch (runner/timing.mjs)
  *   record(slug, ok, detail)  an assertion recorded from inside `run` (`<step>/<slug>`, declared with steps-lib.mjs recorded([...]));
  *                   recorded again (a loop), it passes only when every record passed
  *   notApplicable(slug, reason)  the slug does not apply in this run (the old check asserted it only under a condition that does not
@@ -46,24 +50,29 @@ export function makeContext(session, guardState, state, { step, chapter, capture
     const ctx = {
         win,
         app: guard(session.app, guardState),
-        tree: async () => guard(await session.tree(), guardState),
+        tree: async () => guard(await timing.phase('poll', () => session.tree(), { what: 'openSolutionExplorer' }), guardState),
         ws: session.ws,
         at,
-        L,
+        L: timedLib(L),
         state,
         step,
         chapter,
         note: text => console.log(`NOTE  ${step.id}: ${text}`),
-        waitFor: (condition, seconds = 30, interval = 500) => timed((async () => {
-            const end = Date.now() + seconds * 1000;
-            for (;;) {
-                if (guardState.revoked) throw new Error(`step ${step.id} is over`);
-                if (await Promise.resolve().then(condition).catch(() => false)) return true;
-                if (Date.now() >= end) return false;
-                await new Promise(resolve => setTimeout(resolve, interval));
-            }
-        })()),
-        file: (path, expected, seconds = 30) => timed(L.waitForFileContent(at(path), expected, { seconds })),
+        waitFor: (condition, seconds = 30, interval = 500) => {
+            // the call site, taken now (the stack inside the poll is another)
+            const here = new Error();
+            return timed(timing.phase('poll', () => poll(condition, seconds, interval, {
+                stopped: () => guardState.revoked,
+                stopMessage: `step ${step.id} is over`,
+                onHung: s => console.log(`      ctx.waitFor: its condition did not answer within ${s} s and ${HUNG_GRACE_MS / 1000} s more; counted as no (${callSite(here.stack).caller})`),
+            }), { timeout: seconds * 1000, what: 'ctx.waitFor' }));
+        },
+        file: (path, expected, seconds = 30) => timed(timing.phase('poll', () => L.waitForFileContent(at(path), expected, { seconds }), { timeout: seconds * 1000, what: 'ctx.file' }, r => !!r?.ok)),
+        /** a deliberate pause (nothing to wait for), with why: measured and listed by its call site (raw waitForTimeout in chain
+         *  code is held at its baseline, chainWaits.test.ts) */
+        pause: (ms, why) => timing.phase('pause', () => new Promise(resolve => setTimeout(resolve, ms)), { ms, what: why }),
+        /** a part of the step measured as `kind` (runner/timing.mjs: reload, csharp, dotnet, launch) */
+        phase: (kind, fn, detail) => timing.phase(kind, fn, detail),
         pose: options => pose(ctx, options),
         hold: async seconds => { await recorder()?.hold(seconds); },
         cue: name => { video?.cue(name); },
@@ -86,6 +95,7 @@ export function makeContext(session, guardState, state, { step, chapter, capture
  */
 export async function runStep(session, { step, chapter, state, budgetScale = 1, out, captures, video }) {
     const started = Date.now();
+    timing.stepStart(step.id, chapter.id);
     const guardState = { revoked: false, step: step.id };
     const records = new Map();
     const ctx = makeContext(session, guardState, state, { step, chapter, captures, video, records, out });
@@ -119,6 +129,7 @@ export async function runStep(session, { step, chapter, state, budgetScale = 1, 
     ]);
     clearTimeout(timer);
     guardState.revoked = true;
+    timing.stepEnd(outcome.expired ? 'budget' : outcome.error ? 'threw' : 'done');
     work.catch(() => {}); // a step past its budget fails later on the revoked window: not an unhandled rejection
     const seconds = (Date.now() - started) / 1000;
 

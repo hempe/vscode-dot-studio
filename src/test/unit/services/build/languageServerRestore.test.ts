@@ -4,7 +4,7 @@ vi.mock('../../../../services/shared/dotnetPresence', () => ({ whenDotnet: () =>
 
 import { describe, expect, test, vi } from "vitest";
 
-import { DEFAULT_WAIT, isRestoreCommand, RestoreWaitDeps, ServerWatch, STARTING_MAX_MS, waitForServerRestore, WaitPhase } from '../../../../services/build/languageServerRestore';
+import { childCommandLines, DEFAULT_WAIT, isRestoreCommand, newWaitSpent, RestoreWaitDeps, ServerWatch, STARTING_MAX_MS, waitForServerRestore, WaitPhase } from '../../../../services/build/languageServerRestore';
 
 /** A fake server and clock: `timeline(now)` says what runs at a time (ms since the start) */
 function fakeServer(timeline: (now: number) => { loading?: boolean; restoring?: boolean; logAge?: number }, options: { pid?: number; logAge?: number } = {}) {
@@ -59,8 +59,33 @@ describe('waitForServerRestore', () => {
         const server = fakeServer(now => ({ restoring: now < 40_000, logAge: now < 44_000 ? 0 : now - 44_000 }));
         const { shown, show } = phases();
         expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
-        expect(shown).toEqual(['restoring', 'loading']);
+        expect(shown).toEqual(['restoring', 'reloading']);
         expect(server.now).toBe(44_000 + DEFAULT_WAIT.settleQuietMs);
+    });
+
+    test('a reload without a restore (a project file just saved, its log written right now): waits until the log is quiet, then builds', async () => {
+        // the server's design-time build of Shop.Web writes obj/.../rpswa.dswa.cache.json: a build beside it failed on Windows ("being
+        // used by another process", 5.21 in Windows run 51855735277). The reload logs until 4 s; nothing restores.
+        const server = fakeServer(now => ({ logAge: now < 4000 ? 0 : now - 4000 }));
+        const { shown, show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
+        expect(shown).toEqual(['reloading']);
+        expect(server.now).toBe(4000 + DEFAULT_WAIT.settleQuietMs);
+    });
+
+    test('a log written 2 s ago and quiet since: waits only the rest of the quiet time', async () => {
+        const server = fakeServer(now => ({ logAge: 2000 + now }));
+        const { shown, show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
+        expect(shown).toEqual(['reloading']);
+        expect(server.now).toBe(DEFAULT_WAIT.settleQuietMs - 2000);
+    });
+
+    test('a log that keeps being written without a restore holds the build only reloadMaxMs', async () => {
+        const server = fakeServer(() => ({ logAge: 0 }));
+        const { show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
+        expect(server.now).toBe(DEFAULT_WAIT.reloadMaxMs);
     });
 
     test('a log that never goes quiet after the restore holds the build only settleMaxMs', async () => {
@@ -118,6 +143,49 @@ describe('waitForServerRestore', () => {
         const { show } = phases();
         expect(await waitForServerRestore(server.deps, show, () => server.now >= 3000)).toBe('cancelled');
         expect(server.now).toBe(3000);
+    });
+
+    // check-first-run on Windows (run 53151807555): F5 right after global.json was fixed sat over 60 s on "Waiting for the C# extension
+    // to load the solution…". Visual Studio starts the build at once; apart from a restore (a build beside it fails) the waits share one budget
+    test('a server that never ends its load holds the build only otherMaxMs', async () => {
+        const server = fakeServer(() => ({ loading: true }));
+        const { shown, show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
+        expect(shown).toEqual(['loading']);
+        expect(server.now).toBe(DEFAULT_WAIT.otherMaxMs);
+    });
+
+    test('a load, then a log that keeps being written: the load and the reload share otherMaxMs', async () => {
+        const server = fakeServer(now => ({ loading: now < 20_000, logAge: 0 }));
+        const { shown, show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
+        expect(shown).toEqual(['loading', 'reloading']);
+        expect(server.now).toBe(DEFAULT_WAIT.otherMaxMs);
+    });
+
+    test('a load, a restore and a busy log after it: the restore does not count, the rest at most otherMaxMs', async () => {
+        const server = fakeServer(now => ({ loading: now < 25_000, restoring: now >= 25_000 && now < 65_000, logAge: 0 }));
+        const { shown, show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
+        expect(shown).toEqual(['loading', 'restoring', 'reloading']);
+        expect(server.now).toBe(40_000 + DEFAULT_WAIT.otherMaxMs);
+    });
+
+    test('a restore still holds the build when the budget is spent (the protection stays)', async () => {
+        const server = fakeServer(now => ({ loading: now < 60_000, restoring: now >= DEFAULT_WAIT.otherMaxMs && now < 90_000 }));
+        const { shown, show } = phases();
+        expect(await waitForServerRestore(server.deps, show, () => false)).toBe('waited');
+        expect(shown).toEqual(['loading', 'restoring']);
+        expect(server.now).toBe(90_000);
+    });
+
+    test('says how long each part took', async () => {
+        const server = fakeServer(now => ({ loading: now < 5000, restoring: now >= 6000 && now < 30_000,
+            logAge: now < 30_000 ? 10_000 : now < 33_000 ? 0 : now - 33_000 }));
+        const { show } = phases();
+        const spent = newWaitSpent();
+        await waitForServerRestore(server.deps, show, () => false, DEFAULT_WAIT, spent);
+        expect(spent).toEqual({ loading: 5000, restoring: 24_000, reloading: 6000, other: 1000 });
     });
 
     test('a process list that fails counts as no restore', async () => {
@@ -222,4 +290,38 @@ describe('isRestoreCommand', () => {
     ])('%s: %s', (commandLine, expected) => {
         expect(isRestoreCommand(commandLine)).toBe(expected);
     });
+});
+
+describe('childCommandLines', () => {
+    // The real process query. A process without children made Get-CimInstance return nothing, ConvertTo-Json $null, and GetBytes threw
+    // ("String reference not set to an instance of a String"): every F5 on Windows logged "Could not list the language server's
+    // processes" three times and spent PowerShell's start on each (Windows CI run 53189849673)
+    test('a process without children has none, not an error', async () => {
+        const { spawn } = await import('child_process');
+        const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
+        try {
+            expect(await childCommandLines(child.pid!)).toEqual([]);
+        } finally {
+            child.kill();
+        }
+    }, 90_000);
+
+    test('lists the children of a process', async () => {
+        const { spawn } = await import('child_process');
+        const parent = spawn(process.execPath, ['-e', "require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)', 'shinobi-child-marker'], { stdio: 'ignore' }); setTimeout(() => {}, 60000)"], { stdio: 'ignore' });
+        try {
+            let lines: string[] = [];
+            const deadline = Date.now() + 60_000;
+            while (!lines.some(line => line.includes('shinobi-child-marker')) && Date.now() < deadline) {
+                lines = await childCommandLines(parent.pid!);
+            }
+            expect(lines.some(line => line.includes('shinobi-child-marker'))).toBe(true);
+        } finally {
+            if (process.platform === 'win32') {
+                spawn('taskkill', ['/F', '/T', '/PID', String(parent.pid)], { stdio: 'ignore' });
+            } else {
+                parent.kill();
+            }
+        }
+    }, 90_000);
 });

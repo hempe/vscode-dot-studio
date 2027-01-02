@@ -14,7 +14,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { appFramework } from '../../frameworks.mjs';
-import { json, recorded, runIn } from '../steps-lib.mjs';
+import { absentFor, json, pickOpen, recorded, runIn } from '../steps-lib.mjs';
 import { removeWhenFree } from '../helpers/p1-paths.mjs';
 import {
     createNewProject, emptySolutionExplorer, ownWindow, project, reloadWindow, rootName, slnx, solutionFileIn, titles, waitForRoot, windowOn,
@@ -68,7 +68,7 @@ export default {
                 // Nothing is to come: the pick and the notification came within seconds of the view showing before #142
                 const toast = await L.waitForToast(win, /No solution found|Multiple Solution/, 8);
                 ctx.record('no-notification', !toast, toast && await toast.innerText({ timeout: 2000 }).catch(() => ''));
-                ctx.record('no-pick', (await L.quickItems(win)).length === 0, json(await L.quickItems(win)));
+                ctx.record('no-pick', await absentFor(ctx, pickOpen(ctx, win)), json(await L.quickItems(win, 0)));
                 if (!tree) return;
                 await tree.getByRole('button', { name: 'Open Solution...' }).click();
                 const items = await ctx.waitFor(async () => (await L.quickItems(win)).some(i => /Browse/.test(i)), 15, 250) ? await L.quickItems(win) : [];
@@ -78,7 +78,7 @@ export default {
                 // the next start of the folder
                 await reloadWindow(ctx);
                 const again = await L.openSolutionExplorer(win);
-                const ok = await ctx.waitFor(async () => await rootName(again) === 'App', 30, 250) && (await L.quickItems(win)).length === 0;
+                const ok = await ctx.waitFor(async () => await rootName(again) === 'App', 30, 250) && await absentFor(ctx, pickOpen(ctx, win));
                 ctx.record('next-start-app-again', ok, await rootName(again));
             },
             expect: recorded(['empty-state-no-solution', 'create-and-open-buttons', 'no-tree', 'no-notification', 'no-pick', 'open-solution-lists-both', 'picking-app-opens-it', 'next-start-app-again']),
@@ -120,8 +120,8 @@ export default {
                     await reloadWindow(ctx);
                     const tree = await L.openSolutionExplorer(win);
                     await L.settle(win, tree, 1500);
-                    ctx.record('next-start-beta-again', await ctx.waitFor(async () => await rootName(tree) === 'Beta', 30, 250) && (await L.quickItems(win)).length === 0,
-                        `${await rootName(tree)} ${json(await L.quickItems(win))}`);
+                    ctx.record('next-start-beta-again', await ctx.waitFor(async () => await rootName(tree) === 'Beta', 30, 250) && await absentFor(ctx, pickOpen(ctx, win)),
+                        `${await rootName(tree)} ${json(await L.quickItems(win, 0))}`);
                     await L.runCommand(win, '.NET: Open Solution...');
                     const offered = await ctx.waitFor(async () => (await L.quickItems(win)).some(i => /Browse/.test(i)), 15, 250) ? await L.quickItems(win) : [];
                     ctx.record('open-solution-lists-both-and-browse', offered.some(i => /^Alpha\.slnx/.test(i)) && offered.some(i => /^Beta\.slnx.*Open now/.test(i)) && offered.some(i => /Browse\.\.\./.test(i)), json(offered));
@@ -181,7 +181,7 @@ export default {
                 writeFileSync(alpha, readFileSync(alpha, 'utf8').replace('</Project>', '<!-- changed -->\n</Project>'));
                 slnx(ctx.ws.folder, 'Two.slnx', ['Beta/Beta.csproj', 'Alpha/Alpha.csproj']);
                 const back = await ctx.waitFor(pickShown, 10, 250);
-                ctx.record('change-no-pick', !back, json(await L.quickItems(win)));
+                ctx.record('change-no-pick', !back, json(await L.quickItems(win, 0)));
                 if (back) await win.keyboard.press('Escape');
                 // a third solution appears: asked again, with it
                 slnx(ctx.ws.folder, 'Three.slnx', ['Alpha/Alpha.csproj']);
@@ -305,7 +305,7 @@ export default {
                 ctx.record('create-new-project-opens-wizard', !!wizard);
                 const cancel = wizard?.getByRole('button', { name: 'Cancel', exact: true });
                 if (cancel && await cancel.count()) await cancel.click();
-                else await win.locator('.tabs-container .tab.active .codicon-close').first().click();
+                else await win.locator('.tabs-container .tab.active .tab-actions .action-label').first().click(); // the close button (codicon-close-small, no longer codicon-close)
                 ctx.record('cancelled-wizard-closes', await ctx.waitFor(async () => !(await L.editorTabs(win)).some(t => /New Project/i.test(t)), 10, 250), json(await L.editorTabs(win)));
                 const left = entries(ctx);
                 ctx.record('nothing-created', left.includes('index.js') && left.includes('package.json') && left.every(name => ['.vscode', 'index.js', 'package.json'].includes(name)), left.join(','));
@@ -388,7 +388,7 @@ export default {
                     ctx.record('no-question-in-running-window', !(await L.modal(win, 2)));
                     const newTree = await L.openSolutionExplorer(opened);
                     ctx.record('new-window-opens-app', await ctx.waitFor(async () => await rootName(newTree) === 'App', 60, 250), await rootName(newTree));
-                    ctx.record('without-asking-which', !(await L.quickItems(opened)).some(item => /Other/.test(item)));
+                    ctx.record('without-asking-which', await absentFor(ctx, pickOpen(ctx, opened, /Other/)));
                     ctx.record('running-window-keeps-folder', new RegExp(`\\b${folderName}\\b`).test(await windowTitle(win)), await windowTitle(win));
                     ctx.record('and-its-solution', await rootName(tree) === 'Shop', await rootName(tree));
                     ctx.record('text-tab-gone', await ctx.waitFor(async () => !(await L.editorTabs(win)).some(tab => /App\.sln/.test(tab)), 20, 250), json(await L.editorTabs(win)));
@@ -440,14 +440,14 @@ export default {
                     ctx.record('in-the-same-window', app.windows().length === 1, await titles(app));
                     const tree = await L.openSolutionExplorer(opened);
                     ctx.record('opens-app-sln', await ctx.waitFor(async () => await rootName(tree) === 'App', 60, 250), await rootName(tree));
-                    ctx.record('without-asking-which', !(await L.quickItems(opened)).some(item => /Other/.test(item)));
+                    ctx.record('without-asking-which', await absentFor(ctx, pickOpen(ctx, opened, /Other/)));
                     await L.expandPath(opened, tree, ['App']);
                     ctx.record('with-its-project', await tree.locator('.tree-node.project').count() === 1);
                     // the folder's next start: App.sln is remembered
                     const again = await relaunch();
                     const next = await L.openSolutionExplorer(again.win);
                     ctx.record('next-start-app-again', await ctx.waitFor(async () => await rootName(next) === 'App', 60, 250), await rootName(next));
-                    ctx.record('still-without-pick', !(await L.quickItems(again.win)).some(item => /Other/.test(item)));
+                    ctx.record('still-without-pick', await absentFor(ctx, pickOpen(ctx, again.win, /Other/)));
                 }, { prepare, open: () => null, options: ws => ({ args: [join(ws.folder, 'App.sln')] }) });
             },
             expect: recorded(['reopens-on-the-folder', 'in-the-same-window', 'opens-app-sln', 'without-asking-which', 'with-its-project', 'next-start-app-again', 'still-without-pick']),
@@ -611,13 +611,14 @@ export default {
                     ctx.record('tasks-json-next-to-it', await ctx.waitFor(() => existsSync(join(code, '.vscode', 'tasks.json')), 30, 250));
                     ctx.record('nothing-in-first-folder', !existsSync(join(docs, '.vscode')) && !existsSync(join(ws.folder, '.vscode')));
                     // No C# extension here: F5 asks for one and starts nothing (since the first-run work); Ctrl+F5 runs without it and
-                    // builds with the second folder's task
-                    await win.locator('.part.sidebar').click({ position: { x: 150, y: 400 } }).catch(() => {});
+                    // builds with the second folder's task. The click only puts the focus into the workbench: it times out here (the
+                    // pointer lands on something that takes it), 2 s, not the default 30 s (each was 30 s of this step, 2026-12-26)
+                    await win.locator('.part.sidebar').click({ position: { x: 150, y: 400 }, timeout: 2000 }).catch(() => {});
                     await win.keyboard.press('F5');
                     const ask = await L.modal(win, 30);
                     ctx.record('f5-asks-for-csharp', /C# extension/.test(ask?.text ?? ''), ask?.text);
                     if (ask) await ask.press('Cancel');
-                    await win.locator('.part.sidebar').click({ position: { x: 150, y: 400 } }).catch(() => {});
+                    await win.locator('.part.sidebar').click({ position: { x: 150, y: 400 }, timeout: 2000 }).catch(() => {});
                     await win.keyboard.press('Control+F5');
                     const dll = join(code, 'Tool', 'bin', 'Debug', appFramework(), 'Tool.dll');
                     ctx.record('ctrl-f5-builds-with-second-folder-task', await ctx.waitFor(() => existsSync(dll), 240, 1000));

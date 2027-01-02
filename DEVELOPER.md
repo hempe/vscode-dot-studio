@@ -128,7 +128,7 @@ The rules that keep it that way:
   1. Add it, with its handler made from the activation's `CommandDeps`, to its feature's file in `src/activation/contributions/`.
   2. Declare it (English title, category, icon, `toggled`) in the feature's `*.manifest.ts` next to it.
   3. Run `npm run generate:manifest`; it writes `package.json`'s `contributes.commands` and `package.nls.json`.
-  4. Add the Chinese title to `package.nls.zh-cn.json`.
+  4. Add its translated title to each `package.nls.<language>.json` (the languages of `scripts/languages.js`).
 
   The contribution's type (`CommandContributions<RegistryIds<typeof ...Manifest>>`) makes the compiler insist on a handler for each declared command and refuse one that is not declared (except `shinobi.internal.*`). A command another file registers (a lazy feature's entry) is declared with `registeredIn`.
 
@@ -229,6 +229,7 @@ GitHub runs these workflows:
 - a nightly **C# extension check** (`csharp-server.yml`);
 - the **Playwright checks** not in the chain yet, by hand (`playwright.yml`, one system per `playwright-os.yml` run);
 - **the chain**, the end-to-end gate (`chain.yml`);
+- a **scheduled macOS chain** run for the latest release tag (`macos-chain.yml`);
 - the **Release** when a GitHub Release is published (`release.yml`, see [RELEASING.md](RELEASING.md));
 - the website on GitHub **Pages** when `site/` changes on master (`pages.yml`).
 
@@ -297,13 +298,26 @@ The check's own HOME gets links to the runner's login keychain (`lib/home.mjs`, 
 
 - **Start job:** per system it runs chapters 1-2 and keeps chapter 2's checkpoint as an artifact (`checkpoints-<os>`).
 - **Lanes:** `src/test/e2e/chain/lanes.json` (`3,10`, `4,5,6`, `7`, `8`, `9,11`, the side tours, the Open VSX C# extension's tour; `chain/lanes.mjs` turns it into the job matrix, a side tour no lane names goes to the lane with `rest: true`). Each downloads the checkpoint and runs its chapters in a job of its own, within its `budget` minutes per system.
-- **Chapter 7's lane** runs on `PW_TFM=net10.0` (the debugger, #132), so it makes chapter 2 itself; the others follow the SDK's framework.
+- **Framework:** every lane follows the SDK's framework (`appFramework()`: net11.0 on CI), chapter 7 and the debugger tours too; a dispatch's `tfm` input (e.g. `-f tfm=net10.0`) sets `PW_TFM` for all of its jobs.
 - **Kept checks:** beside the lanes, the checks not in the chain yet (`kept-checks.json`) run through `playwright-os.yml` in packs of up to 60 minutes (`ci-chunks.mjs`).
 - **Summary:** a last job lists per lane its counts and failed assertions, and `chain:status` per check. Each lane's artifact `chain-<os>-<lane>` has `summary.json`, the failures' screenshots and window logs, and the output (`chain-output.txt`).
 
 By hand: Actions > The chain > Run workflow once the file is on master (`chapters` set: one job with those; `kept`: the kept checks too). From a branch before that, Actions > Playwright checks with `checks` set to `chain` (the lanes) or `chain:3,7` (one job; lane names of `chain/lanes.json` work too, `chain:web`, and several `chain:` entries are joined; an unknown name fails the run instead of running nothing): `gh workflow run playwright.yml --ref <branch> -f checks=chain -f os=windows-latest`.
 
 After a Windows run the integrator re-packs `lanes.json` from the lanes' minutes. Same rules as the rest: Linux runs locally, CI by hand is for Windows and macOS.
+
+### Scheduled macOS chain
+
+macOS runners are scarce, so a full macOS chain run often has lanes that never got a runner. **Scheduled macOS chain** (`macos-chain.yml`, three times a day) looks at the latest release tag (`v*`, pre-releases too):
+
+- no full macOS chain run on its commit: it starts one;
+- a run whose lanes were cancelled or skipped: it re-runs just those lanes in the same run (lanes that passed or failed stay);
+- a run or re-run queued or running: it waits;
+- every macOS lane of the run's latest attempt ended in success or failure: finished, nothing more for that tag.
+
+After 10 re-run rounds it gives up. Its job summary names the tag, the runs it found, the lanes still missing and what it did; the rule is in `scripts/ci/macosChain.js`.
+
+By hand: Actions > Scheduled macOS chain > Run workflow, or `gh workflow run macos-chain.yml` (`-f dry_run=true` only looks).
 
 ## Screenshots
 

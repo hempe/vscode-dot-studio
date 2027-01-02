@@ -412,7 +412,7 @@ https://go.microsoft.com/fwlink/?LinkID=208121.
             }, ['the tab says Azure refused it and which role deploying needs']),
 
         {
-            id: '8.45', title: 'Clean-up: no publish profile or publish folder in Shop.Web; the stand-in for Azure stopped', budget: 90,
+            id: '8.45', title: 'Clean-up: no publish profile or publish folder in Shop.Web; the stand-in for Azure stopped', budget: 90, cleanup: '8.35',
             tour: { do: '(the sample as it was: the tab closed, PublishProfiles and the publish folders deleted)', expect: 'Shop.Web has no publish profile.' },
             run: async ctx => {
                 await fresh(ctx);

@@ -17,6 +17,7 @@
       "vitest.config.mts",
       "src/test/e2e/lib.mjs",
       "src/test/e2e/run-check.mjs",
+      "src/test/e2e/resources.mjs",
       "src/test/e2e/run.sh",
       "src/test/e2e/files.mjs",
       "src/test/e2e/browserStandIn.mjs",
@@ -81,7 +82,7 @@
       "unit": [
         "src/test/unit/core/**",
         "src/test/unit/handlers/**",
-        "src/test/unit/parsers/**",
+        "src/test/unit/parsers/**", "src/test/unit/wiring/**",
         "src/test/unit/services/shared/**",
         "src/test/unit/webview/shared/**",
         "src/test/unit/webview/providers/views/**",
@@ -182,7 +183,8 @@
         "DEVELOPER.md",
         "CLAUDE.md",
         "src/core/i18n.ts",
-        "src/webview/shared/i18n.ts"
+        "src/webview/shared/i18n.ts",
+        "scripts/languages.js"
       ],
       "unit": [
         "src/test/unit/core/**",
@@ -192,7 +194,10 @@
       ],
       "checks": [],
       "chain": [
-        "S-chinese"
+        "S-chinese",
+        "S-german",
+        "S-spanish",
+        "S-portuguese"
       ]
     },
     "solution-explorer": {

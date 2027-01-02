@@ -74,8 +74,8 @@ async function cpmAgain(ctx) {
 }
 const isFixture = ctx => TRACKED.every(rel => read(ctx, rel) === fixtureText(ctx, rel)) && ADDED.every(rel => !existsSync(ctx.at(rel)));
 /** A clean-up step after steps that built on each other */
-const cleanUp = (id, what) => ({
-    id, title: `Clean-up: the cpm files as in the fixture again (${what}), restored`, budget: 240,
+const cleanUp = (id, what, scene) => ({
+    id, title: `Clean-up: the cpm files as in the fixture again (${what}), restored`, budget: 240, cleanup: scene,
     tour: { do: '(the fixture as it was, `dotnet restore`)', expect: 'The project files are as in the fixture; the solution restores.' },
     run: cpmAgain,
     expect: [{ id: `${id}/fixture-again`, check: async ctx => ({ ok: isFixture(ctx) && ctx.state.restored?.code === 0, detail: ctx.state.restored?.out?.slice(-600) }) }],
@@ -207,7 +207,7 @@ const CONSOLIDATE = [
         },
         expect: recorded(['polly-is-listed-again', 'the-confirmation-names-polly-8-2', 'packages-extra-props-gets-polly-8', 'legacy-gets-8-2-0', 'directory-packages-props-gets-no-polly']),
     },
-    cleanUp('S-cpm.6', 'after Consolidate'),
+    cleanUp('S-cpm.6', 'after Consolidate', 'S-cpm.2'),
 ];
 
 // ---- check-nuget-feeds.mjs, its part consolidate: Consolidate's Package source filter with two feeds (Polly on a second feed too) ----
@@ -284,7 +284,9 @@ const DISPLAY = [
             const manager = await L.openNuGetManager(win);
             ctx.record('the-solution-s-manager-opens', !!manager);
             await openTab(win, manager, 'Installed');
-            await until(win, async () => /Serilog/.test(await text(manager)) && /by Feed Author/.test(await text(manager)), 60);
+            // until the feed's details are in (its author): the test feed (lib/nuget.mjs startFeed) answers "Me", not the packages' own
+            // "Feed Author", which the wait looked for and so ran its 60 s each run (2026-12-30: the list said "Pollyby Me")
+            await until(win, async () => /Serilog/.test(await text(manager)) && /\bby Me\b/.test(await text(manager)), 60);
             let body = await text(manager);
             ctx.record('installed-lists-the-four-packages', ['Newtonsoft.Json', 'Polly', 'Serilog', SOURCELINK].every(id => body.includes(id)), body.slice(0, 800));
             ctx.record('installed-no-unknown', !/Unknown/i.test(body), body.slice(0, 1200));
@@ -593,7 +595,7 @@ const GLOBAL_UNINSTALL = [
         },
         expect: recorded(['no-question-while-app-still-uses', 'optout-csproj-loses-serilog', 'then-it-asks', 'directory-packages-props-loses-serilog', 'app-csproj-loses-serilog']),
     },
-    cleanUp('S-cpm.17', 'after the global package and Uninstall'),
+    cleanUp('S-cpm.17', 'after the global package and Uninstall', 'S-cpm.7'),
 ];
 
 // ---- check-cpm-install-update.mjs ----
@@ -782,7 +784,7 @@ const INSTALL_UPDATE = [
         },
         expect: recorded(['the-solution-builds-with-what-the']),
     },
-    cleanUp('S-cpm.26', 'after install and update'),
+    cleanUp('S-cpm.26', 'after install and update', 'S-cpm.18'),
 ];
 
 // ---- check-cpm-review-fixes.mjs (the first two parts; the third, Open Solution of another solution, is S-cpm.41) ----
@@ -1042,7 +1044,7 @@ const REVIEW_TREE = [
         },
         expect: recorded(['remove-on-serilog-in-app-optout', 'no-question-about-the-packageversion-yet', 'directory-packages-props-keeps-serilog', 'remove-on-serilog-in-optout-its', 'remove-takes-the-packageversion-out', 'and-the-packagereference-out-of-optout']),
     },
-    cleanUp('S-cpm.34', 'after the tree\'s edits'),
+    cleanUp('S-cpm.34', 'after the tree\'s edits', 'S-cpm.27'),
 ];
 
 // ---- check-cpm-version-property.mjs ----
@@ -1190,7 +1192,7 @@ const VERSION_PROPERTY = [
         },
         expect: recorded(['updates-offers-serilog-4-1-0', 'asked-again', 'serilog-gets-version-4-1-0', 'the-property-and-serilog-sinks-console']),
     },
-    cleanUp('S-cpm.40', 'after the version property'),
+    cleanUp('S-cpm.40', 'after the version property', 'S-cpm.35'),
 ];
 
 // ---- check-cpm-review-fixes.mjs, its third part: Open Solution of another solution (last: the Solution Explorer shows Other afterwards) ----
@@ -1222,7 +1224,7 @@ const OPEN_OTHER = {
         // Other.slnx is below the folder (the list has the solutions at the top): Browse... and the simple file dialog
         await L.pickQuick(win, /^Browse/, 20);
         await L.answerFileDialog(win, ctx.at('Other', 'Other.slnx'));
-        ctx.record('open-solution-switched-to-other', await until(win, async () => { tree = await ctx.tree(); return (await L.rows(tree))[0]?.name === 'Other'; }, 60), JSON.stringify((await L.rows(await ctx.tree())).slice(0, 3).map(r => r.name)));
+        ctx.record('open-solution-switched-to-other', await until(win, async () => { tree = await ctx.tree(); return (await L.treeRows(tree))[0]?.name === 'Other'; }, 60), JSON.stringify((await L.treeRows(await ctx.tree())).slice(0, 3).map(r => r.name)));
         tree = await ctx.tree();
         await L.settle(win, tree);
         ctx.record('other-s-project-is-evaluated', await until(win, async () => log().some(l => isEvaluation(l) && /Lib\.csproj/.test(l)), 60));
@@ -1243,7 +1245,7 @@ const OPEN_OTHER = {
         ctx.record('an-edit-of-the-first-s-2', !after.some(l => isEvaluation(l) && namesFirst(l)), after.filter(isEvaluation).join('\n'));
         const sinceEdits = log().slice(edits);
         ctx.record('no-log-line-names-the-first', !sinceEdits.some(namesFirst), sinceEdits.filter(namesFirst).join('\n'));
-        ctx.record('the-solution-explorer-still-shows-other', (await L.rows(tree))[0]?.name === 'Other', JSON.stringify((await L.rows(tree)).slice(0, 3).map(r => r.name)));
+        ctx.record('the-solution-explorer-still-shows-other', (await L.treeRows(tree))[0]?.name === 'Other', JSON.stringify((await L.treeRows(tree)).slice(0, 3).map(r => r.name)));
     },
     expect: recorded(['the-first-solution-s-projects-are', 'while-the-first-solution-is-open', 'open-solution-switched-to-other', 'other-s-project-is-evaluated', 'an-edit-of-the-first-s', 'an-edit-of-the-first-s-2', 'no-log-line-names-the-first', 'the-solution-explorer-still-shows-other']),
 };

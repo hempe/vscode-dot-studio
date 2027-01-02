@@ -1,10 +1,13 @@
 // Helpers of package P8 (chapter 7, run and debug, and its side tours): the browser stand-in, the startup project's status bar item,
 // ports, the Debug Console. Through ctx only (no lib.mjs, no Playwright at the top level: list-ids.mjs imports the chapters under Vitest).
 import { execSync, spawn } from 'node:child_process';
+import { killTree } from '../runner/processes.mjs';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
+import { appFrameworkMajor } from '../../frameworks.mjs';
+import { watchCrashes132 } from '../../lib/sdk.mjs';
 
 /**
  * The folder of the browser stand-in, first in PATH of the VS Code a chapter starts (launch.env): an `xdg-open` that records the URL
@@ -98,6 +101,15 @@ export async function stopDebugging(ctx, seconds = 30) {
 
 /** The SDK chapter 7 puts first (CHAIN_DOTNET_ROOT: Microsoft's, #132), or undefined for the machine's */
 export const chainSdk = () => process.env.CHAIN_DOTNET_ROOT || undefined;
+/**
+ * A step's knownIssue for a step that runs the app under dotnet watch (#132): only where the SDK in use (chainSdk(), else the PATH's
+ * dotnet) is a source-built SDK 11 and the app targets an older .NET (lib/sdk.mjs); with Microsoft's SDK the step counts for real
+ */
+export const WATCH_SOURCE_BUILT = {
+    on: ['linux', 'windows', 'macos'], issue: 132,
+    why: 'dotnet watch of a source-built .NET SDK 11 ends a net10.0 app at its start (Microsoft\'s SDK does not)',
+    when: () => watchCrashes132(appFrameworkMajor(), { root: chainSdk() }),
+};
 /** The environment of a program started outside VS Code: never on the desktop (no DISPLAY, no browser, no session bus), with the chapter's SDK */
 export function outsideEnv(extra = {}) {
     const env = { ...process.env, BROWSER: 'true', DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER: '1', DBUS_SESSION_BUS_ADDRESS: 'disabled:', MSBUILDDISABLENODEREUSE: '1' };
@@ -130,7 +142,7 @@ export function startProgram(file, args, { cwd, env = {} } = {}) {
 }
 export function stopPrograms() {
     for (const child of programs) {
-        if (process.platform === 'win32') spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }).on('error', () => {});
+        if (process.platform === 'win32') killTree(child.pid);
         else try { process.kill(-child.pid); } catch { try { child.kill(); } catch { /* gone */ } }
     }
     programs.clear();

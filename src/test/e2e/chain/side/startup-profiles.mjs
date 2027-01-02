@@ -19,7 +19,7 @@
 // - without .vscode: the profile only, F5 builds once and starts both; a launch.json as 0.1.1 wrote it; Single in Configure Startup
 //   Projects: "F5 starts Shop.Web ..."; the profile picked and its file deleted: the message names Shop.Web and F5 starts it
 import { execSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { recorded } from '../steps-lib.mjs';
@@ -127,12 +127,14 @@ async function start(ws) {
         for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
     }
     const { app, win } = launched;
+    /** Polls until the condition holds or `seconds` have passed (a deadline: a slow condition counted 500 ms per look before) */
     const waitFor = async (condition, seconds) => {
-        for (let i = 0; i < seconds * 2; i++) {
+        const deadline = Date.now() + seconds * 1000;
+        for (;;) {
             if (await condition()) return true;
-            await win.waitForTimeout(500);
+            if (Date.now() >= deadline) return false;
+            await win.waitForTimeout(250);
         }
-        return false;
     };
     const cliJson = join(ws.folder, 'src/Shop.Cli/started.json');
     const cli = () => { try { return JSON.parse(readFileSync(cliJson, 'utf8')); } catch { return undefined; } };
@@ -259,9 +261,36 @@ async function start(ws) {
         await L.pickQuick(win, pattern);
         await win.waitForTimeout(1500);
     };
+    /**
+     * What this window shows when a start brought nothing (the runner's failure screenshot and logs are of its own window, not this one):
+     * the debug toolbar, an open quick pick, the notifications, the focused element, the startup project's status bar item, the
+     * terminal's last lines; a screenshot of this window into PW_SHOTS
+     */
+    const why = async label => {
+        const text = async locator => (await locator.allInnerTexts().catch(() => [])).map(t => t.replace(/\s+/g, ' ').trim()).filter(Boolean);
+        const shot = join(process.env.PW_SHOTS ?? L.tempRoot, `startup-profiles-${label}.png`);
+        await win.screenshot({ path: shot }).catch(() => {});
+        return JSON.stringify({
+            debugging: await toolbar.isVisible().catch(() => false),
+            quickPick: await text(win.locator('.quick-input-widget:visible .quick-input-title, .quick-input-widget:visible .monaco-list-row')),
+            notifications: await text(win.locator('.notification-toast-container .notification-list-item-message')),
+            focus: await win.evaluate(() => { const e = document.activeElement; return e ? `${e.tagName}.${String(e.className).slice(0, 80)}` : ''; }).catch(() => ''),
+            startup: await text(win.locator('.statusbar-item[id$="shinobi.startupProject"]')),
+            terminal: (await L.terminalText(win).catch(() => '')).slice(-600),
+            builds: builds(),
+            launchJson: launchJson().replace(/\s+/g, ' ').slice(0, 1500),
+            startupPreBuild: (() => { try { return JSON.stringify(JSON.parse(readFileSync(join(ws.folder, '.vscode/tasks.json'), 'utf8')).tasks?.filter(task => /^StartupPreBuild/.test(task.label)).map(task => task.args)); } catch (error) { return String(error); } })(),
+            // every started.json below the workspace (a Shop.Cli that ran in another folder), and the Shop.Cli processes with their folder
+            startedFiles: execSync(`find '${ws.folder}' -name started.json -not -path '*/node_modules/*' 2>/dev/null || true`, { encoding: 'utf8' }).trim().split('\n').filter(Boolean),
+            processes: execSync("pgrep -af 'Shop\\.Cli' || true", { encoding: 'utf8' }).trim().split('\n').filter(Boolean)
+                .map(line => { const pid = line.split(' ')[0]; try { return `${line.slice(0, 160)} (in ${readlinkSync(`/proc/${pid}/cwd`)})`; } catch { return line.slice(0, 160); } }),
+            logs: (() => { const to = join(process.env.PW_SHOTS ?? L.tempRoot, `startup-profiles-${label}-logs`); try { cpSync(join(ws.work, 'profile', 'logs'), to, { recursive: true }); return to; } catch (error) { return String(error); } })(),
+            shot,
+        });
+    };
     return {
         app, win, waitFor, cli, cliJson, builds, header, launchJson, opened, toolbar, paused, statusLine, activeTab, shopWeb, openFile, breakpointAt,
-        key, runAndDebug, showSolutionExplorer, sessions, debugConsole, stopAll, killLeftovers, selectProfile,
+        key, runAndDebug, showSolutionExplorer, sessions, debugConsole, stopAll, killLeftovers, selectProfile, why,
     };
 }
 
@@ -524,7 +553,12 @@ export default {
                 ctx.record('set-as-startup-project-on-shop', await s.waitFor(async () => !(await s.header()).includes(PROFILE), 20), await s.header());
                 ctx.record('launch-json-starts-shop-cli', await s.waitFor(async () => /Shop\.Cli\.dll/.test(s.launchJson()) && !/"compounds"[\s\S]*"Startup"/.test(s.launchJson()), 20), s.launchJson());
                 await s.selectProfile(new RegExp(`^${PROFILE}`));
-                ctx.record('the-profile-once-more', await s.waitFor(async () => (await s.header()).includes(PROFILE), 20), await s.header());
+                // the view title names the profile at once, launch.json gets its compound about 1.5 s later (the frameworks are looked up):
+                // deleted before that, the single Shop.Cli entry of Set as Startup Project still on disk passed the wait below, the compound
+                // came after it and the deletion's rewrite after Ctrl+F5 had started it ("Could not find launch configuration", S-startup-profiles.6,
+                // Linux CI on .NET 11)
+                const profileWritten = await s.waitFor(async () => (await s.header()).includes(PROFILE) && /"compounds"[\s\S]*"Startup"/.test(s.launchJson()), 20);
+                ctx.record('the-profile-once-more', profileWritten, `${await s.header()} ${s.launchJson().replace(/\s+/g, ' ').slice(0, 400)}`);
                 rmSync(join(ws.folder, 'Contoso.slnLaunch'));
                 ctx.record('the-slnlaunch-deleted-shop-cli-the', await s.waitFor(async () => /Shop\.Cli\.dll/.test(s.launchJson()) && !/"compounds"[\s\S]*"Startup"/.test(s.launchJson()), 30), s.launchJson());
                 ctx.record('and-the-view-title-has-no', await s.waitFor(async () => !(await s.header()).includes(PROFILE), 20), await s.header());
@@ -544,7 +578,8 @@ export default {
                 // Shop.Cli is the startup project now (above); its breakpoint is set
                 resetRun(ws, s);
                 await s.key('Control+F5');
-                ctx.record('ctrl-f5-runs-shop-cli-without', await s.waitFor(async () => s.cli()?.debuggerAttached === false, 180), JSON.stringify(s.cli()));
+                const ctrlF5 = await s.waitFor(async () => s.cli()?.debuggerAttached === false, 180);
+                ctx.record('ctrl-f5-runs-shop-cli-without', ctrlF5, ctrlF5 ? JSON.stringify(s.cli()) : `started.json ${JSON.stringify(s.cli())}; ${await s.why('6-ctrl-f5')}`);
                 await win.waitForTimeout(2000); // deliberate: without the debugger nothing may stop; a stop would come within this
                 ctx.record('ctrl-f5-its-breakpoint-does-not', !await s.paused());
                 let result = await s.stopAll();
@@ -757,7 +792,9 @@ export default {
                 await s.selectProfile(new RegExp(`^${PROFILE}`));
                 await s.waitFor(async () => s.launchJson().includes('"hidden": true'), 20);
                 let after;
-                await s.waitFor(async () => (after = await s.runAndDebug()).selected === 'Startup', 20);
+                // Startup is selected before VS Code has read the rewritten launch.json (the 0.1.1 file had a Startup compound too): the
+                // entries are hidden once it has (Linux CI on .NET 11: still listed right after the selection)
+                await s.waitFor(async () => { after = await s.runAndDebug(); return after.selected === 'Startup' && !after.options.some(o => o.startsWith(`${PROFILE}:`)); }, 20);
                 ctx.record('selecting-the-profile-again-switches-the', after?.selected === 'Startup', JSON.stringify(after));
                 ctx.record('and-hides-shop-web', !after?.options.some(o => o.startsWith(`${PROFILE}:`)), JSON.stringify(after?.options));
             },
@@ -781,8 +818,10 @@ export default {
                 await L.runCommand(win, 'View: Close All Editors');
                 resetRun(ws, s);
                 await s.key('F5');
-                const asked = await s.waitFor(async () => (await L.quickItems(win)).some(i => SELECT_DEBUGGER.test(i)), 5);
-                ctx.record('f5-asks-no-select-a-debugger', !asked, JSON.stringify(await L.quickItems(win)));
+                // An expected "no": VS Code opens "Select a debugger" at once on F5 when nothing resolves; 5 s of looking at the pick as it
+                // is NOW (quickItems' default waited 15 s for a pick per look: 150 s per step, 2026-12-30)
+                const asked = await s.waitFor(async () => (await L.quickItems(win, 0)).some(i => SELECT_DEBUGGER.test(i)), 5);
+                ctx.record('f5-asks-no-select-a-debugger', !asked, JSON.stringify(await L.quickItems(win, 0)));
                 if (asked) await win.keyboard.press('Escape');
                 ctx.record('f5-starts-shop-web', await s.waitFor(() => answers(ws.url), 300));
                 ctx.record('and-not-shop-cli', !s.cli());
@@ -813,8 +852,10 @@ export default {
                 ctx.record('launch-json-starts-shop-web', await s.waitFor(async () => /Shop\.Web\.dll/.test(s.launchJson()) && !/"compounds"[\s\S]*"Startup"/.test(s.launchJson()), 20), s.launchJson());
                 resetRun(ws, s);
                 await s.key('F5');
-                const asked = await s.waitFor(async () => (await L.quickItems(win)).some(i => SELECT_DEBUGGER.test(i)), 5);
-                ctx.record('f5-asks-no-select-a-debugger', !asked, JSON.stringify(await L.quickItems(win)));
+                // An expected "no": VS Code opens "Select a debugger" at once on F5 when nothing resolves; 5 s of looking at the pick as it
+                // is NOW (quickItems' default waited 15 s for a pick per look: 150 s per step, 2026-12-30)
+                const asked = await s.waitFor(async () => (await L.quickItems(win, 0)).some(i => SELECT_DEBUGGER.test(i)), 5);
+                ctx.record('f5-asks-no-select-a-debugger', !asked, JSON.stringify(await L.quickItems(win, 0)));
                 if (asked) await win.keyboard.press('Escape');
                 ctx.record('f5-starts-shop-web', await s.waitFor(() => answers(ws.url), 300));
                 const { ended, gone } = await s.stopAll();

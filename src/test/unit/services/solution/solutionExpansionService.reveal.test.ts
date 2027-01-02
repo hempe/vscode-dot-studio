@@ -1,19 +1,21 @@
 import { describe, expect, it, vi } from "vitest";
 import * as path from 'path';
-import { SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
+import { expansionStateKey, SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
 import { ProjectNode } from '../../../../types';
 import { NodeIdString } from '../../../../types/nodeId';
 
 vi.mock('vscode', () => ({}));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => ({ solutionPath: '/repo/App.slnx', getProject: () => undefined }) } }));
 
+/** The workspace state with the open solution shown before; `saved`: its open rows */
 const context = () => {
-    let saved: NodeIdString[] = [];
+    const values = new Map<string, unknown>([['solutionTreeExpandedBySolution', { [expansionStateKey('/repo/App.slnx')]: [] }]]);
     return {
-        get saved() { return saved; },
+        get saved() { return (values.get('solutionTreeExpandedBySolution') as Record<string, NodeIdString[]>)[expansionStateKey('/repo/App.slnx')]; },
         workspaceState: {
-            get: (_key: string, fallback: NodeIdString[]) => saved.length ? saved : fallback,
-            update: (_key: string, value: NodeIdString[]) => { saved = value; },
+            get: (key: string, fallback?: unknown) => values.has(key) ? values.get(key) : fallback,
+            update: (key: string, value: unknown) => { values.set(key, value); },
         },
     } as any;
 };

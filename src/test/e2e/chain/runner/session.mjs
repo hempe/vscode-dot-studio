@@ -6,8 +6,9 @@ import { join } from 'node:path';
 import * as L from '../../lib.mjs';
 import { extensionWithoutRefactorings } from '../../lib-refactor.mjs';
 import { emulateLinuxWindow, fitWindow, LINUX_SIDEBAR_WIDTH, sidebarWidth, sizeWindow } from './capture.mjs';
-import { descendantsOf, kill, processTable, toKill } from './processes.mjs';
+import { descendantsOf, kill, processTable, strangersBelow, toKill } from './processes.mjs';
 import { ownHomeEnv } from './fixtures.mjs';
+import { instrumentPlaywright } from './timing.mjs';
 
 /**
  * The profile of every chain run (capture.sh's settings): the tested state and the photographed state are the same. THEME picks the
@@ -91,8 +92,9 @@ export class Session {
             await L.installExtension(this.ws, this.capture.vsix);
             writeFileSync(installed, this.capture.vsix);
         }
-        // locale: VS Code in another display language (the Chinese side tour): the language pack installed into the run's extensions
-        // folder and VS Code started once to register it (lib/chinese.mjs), the first time only; every start then gets --locale
+        // locale: VS Code in another display language (the language tours, S-chinese, S-german...): the language pack installed into the
+        // run's extensions folder and VS Code started once to register it (lib/language.mjs), the first time only; every start then gets
+        // --locale
         if (options.locale) await this.setUpLocale(options);
         // install: extensions from the gallery in the run's extensions folder (chapter 11's third-party colour theme), the first time only
         if (options.install?.length) await this.setUpExtensions(options);
@@ -117,6 +119,8 @@ export class Session {
         this.app = app;
         this.win = win;
         this.closed = false;
+        // fixed pauses and locator waits measured by caller (runner/timing.mjs), once per run
+        instrumentPlaywright(win);
         this.pid = app.process()?.pid;
         app.once('close', () => { this.closed = true; });
         win.once('crash', () => { this.closed = true; });
@@ -166,10 +170,10 @@ export class Session {
 
     /** The language pack of `options.locale` in the run's profile, once per workspace copy (a marker in its extensions folder) */
     async setUpLocale(options) {
-        if (options.locale !== 'zh-cn') throw new Error(`launch.locale ${options.locale}: only zh-cn has a language pack set-up (lib/chinese.mjs)`);
+        L.uiLanguage(options.locale); // throws for a code scripts/languages.js does not know
         const marker = join(this.ws.work, 'extensions', '.shinobi-locale');
         if (existsSync(marker)) return;
-        await L.chinese(this.ws, { csharp: options.csharp ?? false });
+        await L.displayLanguage(this.ws, options.locale, { csharp: options.csharp ?? false });
         writeFileSync(marker, options.locale);
     }
 
@@ -194,8 +198,9 @@ export class Session {
     killStartedSince(before) {
         if (!this.pid) return [];
         const table = processTable();
+        sayStrangers(table, this.pid);
         const pids = toKill(table, this.pid, before);
-        kill(pids);
+        kill(pids, table);
         return pids.map(pid => `${pid} ${table.find(p => p.pid === pid)?.cmd.slice(0, 100) ?? ''}`);
     }
 
@@ -243,7 +248,8 @@ export class Session {
         const win = this.win;
         const say = [];
         for (let i = 0; i < 3; i++) await win.keyboard.press('Escape').catch(() => {});
-        const dialog = await L.modal(win, 1).catch(() => undefined);
+        // a dialog of the step is there already: looked for once, not waited for (L.modal(win, 1) made every reset 1 s longer)
+        const dialog = await win.locator('.monaco-dialog-box').count().catch(() => 0) ? await L.modal(win, 1).catch(() => undefined) : undefined;
         if (dialog) {
             const cancel = dialog.buttons.find(b => /^(Cancel|Close|No|Don't Save|OK)$/.test(b)) ?? dialog.buttons.at(-1);
             say.push(`dialog "${dialog.text.slice(0, 80)}" answered ${cancel}`);
@@ -256,8 +262,10 @@ export class Session {
             await toolbar.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
         }
         if ((await win.locator('.tabs-container .tab, .modal-editor-part').count().catch(() => 0)) > 0) {
+            // the Save question comes only for an editor with unsaved changes (L.modal(win, 2) every time made each reset 2 s longer)
+            const dirty = await win.locator('.tabs-container .tab.dirty').count().catch(() => 1);
             await L.runCommand(win, 'View: Close All Editors').catch(() => {});
-            const save = await L.modal(win, 2).catch(() => undefined);
+            const save = dirty ? await L.modal(win, 2).catch(() => undefined) : undefined;
             if (save) {
                 say.push('unsaved editors closed without saving');
                 await save.press(save.buttons.find(b => /Don't Save|Do not save/i.test(b)) ?? save.buttons.at(-1)).catch(() => {});
@@ -279,14 +287,21 @@ export class Session {
     /** Ends VS Code: close, and kill what is left of its tree (a hung window does not close) */
     async stop() {
         const pid = this.pid;
-        const tree = pid ? descendantsOf(processTable(), pid) : [];
+        const table = pid ? processTable() : [];
+        if (pid) sayStrangers(table, pid);
+        const tree = pid ? descendantsOf(table, pid) : [];
         if (this.app && !this.closed) await within(this.app.close(), 20000, undefined);
-        kill([...tree, ...(pid ? [pid] : [])].filter(p => { try { process.kill(p, 0); return true; } catch { return false; } }));
+        kill([...tree, ...(pid ? [pid] : [])].filter(p => { try { process.kill(p, 0); return true; } catch { return false; } }), table);
         this.closed = true;
         this.app = undefined;
         this.win = undefined;
         this.pid = undefined;
     }
+}
+
+/** Says the old processes whose parent id is now that of a process below VS Code (processes.mjs isChildOf): they are not killed */
+function sayStrangers(table, pid) {
+    for (const p of strangersBelow(table, pid)) console.log(`NOTE  not killed: ${p.pid} ${p.cmd.slice(0, 120)} (its parent id ${p.ppid} is now another process's, below VS Code)`);
 }
 
 export { firstLine, within };

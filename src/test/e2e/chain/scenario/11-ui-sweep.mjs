@@ -249,10 +249,18 @@ async function polish(ctx, view, target, { pages = [['main', async () => {}]], b
         // a refactoring form's C# colours come from the extension (a palette message after the theme changed, later than the page's
         // own colours): until its keyword's colour has changed (11.25's High Contrast audit saw Light Modern's #0000ff, 2026-12-25)
         const keywordColor = () => target.main ? Promise.resolve('') : target.evaluate(() => { const e = document.querySelector('[data-kind=keyword]'); return e ? getComputedStyle(e).color : ''; }).catch(() => '');
+        // The keyword colour each theme gave a form before: waited for directly. "Until it differs" ran its 5 s whenever the theme kept the
+        // colour: the chain's own theme set again, Dark Modern and High Contrast both #569cd6 (11.25: 12 times, 60 s, 2026-12-30)
+        const keywordOf = ctx.state.keywordColors ??= {};
         for (const theme of THEMES) {
             const keyword = await keywordColor();
+            const already = theme.cls.test(await ctx.win.evaluate(() => [...document.querySelector('.monaco-workbench')?.classList ?? []].join(' ')));
             await setTheme(ctx, theme.name, theme.cls);
-            if (keyword) await ctx.waitFor(async () => await keywordColor() !== keyword, 5, 200);
+            if (keyword && !already) {
+                const expected = keywordOf[theme.id];
+                await ctx.waitFor(async () => { const now = await keywordColor(); return expected ? now === expected : now !== keyword; }, 5, 200);
+            }
+            if (keyword) keywordOf[theme.id] ??= await keywordColor();
             if (!target.main && !await frameHasTheme(ctx, target, theme)) ctx.note(`${view}: the page did not report ${theme.name}; audited anyway`);
             for (const [page, enter] of pageList) {
                 await enter(target);
@@ -324,7 +332,18 @@ const VIEWS = [
     },
     {
         n: 7, view: 'Project Properties', ready: '#property-OutputType', keys: true,
-        open: async ctx => { await ctx.L.contextMenu(ctx.win, await ctx.tree(), 'Shop.Web', ['Properties']); return frameOf(ctx, /Shop\.Web\s+Configuration: Debug/); },
+        open: async ctx => {
+            await ctx.L.contextMenu(ctx.win, await ctx.tree(), 'Shop.Web', ['Properties']);
+            const f = await frameOf(ctx, /Shop\.Web\s+Configuration: Debug/);
+            // once MSBuild has answered (no "Asking MSBuild", Assembly name editable): until then the values it evaluates are Not
+            // verified, each with an Edit anyway button that goes when the answer comes; the Tab walk counted one that had gone by
+            // the time it got there (reached 8 of 9 on Windows, 2027-01-01)
+            if (f && !await ctx.waitFor(async () => await f.getByText('Asking MSBuild', { exact: false }).count() === 0
+                && await f.locator('#property-AssemblyName').evaluate(e => !e.readOnly, undefined, { timeout: 1000 }).catch(() => false), 90, 250)) {
+                throw new Error(`MSBuild did not answer within 90 s: ${await f.locator('.pp-evaluation').innerText({ timeout: 1000 }).catch(() => 'no status line')}`);
+            }
+            return f;
+        },
         polish: { name: 'Project Properties', pages: tabs('[role=tab]') },
         tour: 'Right-click **Shop.Web** > **Properties**; go through its pages.',
     },
@@ -778,7 +797,8 @@ const MORE = [
             await lens.click();
             await win.locator('.tab', { hasText: 'Response polish.http' }).first().waitFor({ timeout: 30000 });
             // the response's body shown (its text in the response editor)
-            await ctx.waitFor(async () => (await win.locator('.part.editor .monaco-editor .view-lines').allInnerTexts()).some(t => t.includes('Walk the dog')), 20, 250);
+            // (the editor draws spaces as no-break spaces: "Walk the dog" as typed never matched and the wait ran its 20 s, 2026-12-30)
+            await ctx.waitFor(async () => (await win.locator('.part.editor .monaco-editor .view-lines').allInnerTexts()).some(t => t.replace(/\u00a0/g, ' ').includes('Walk the dog')), 20, 250);
             // ours in VS Code's editors: the colours of the .http file and of the response (their grammars)
             return { main: '.part.editor .monaco-editor .view-lines' };
         },

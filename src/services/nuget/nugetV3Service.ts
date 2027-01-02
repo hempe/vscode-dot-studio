@@ -628,7 +628,11 @@ export class NuGetV3Service {
         // 3. No cache available - make fresh request
         log.debug(`Making fresh request to ${url}`);
         const generation = cacheGeneration();
-        const promise = this._makeHttpRequestWithETag(url, accessToken);
+        const sent = Date.now();
+        // The feed's own time (a wait in our queues is logged by the queue, #227)
+        const promise = this._makeHttpRequestWithETag(url, accessToken).then(
+            result => { log.debug(`${url}: ${result.statusCode} in ${Date.now() - sent} ms`); return result; },
+            error => { log.debug(`${url}: failed in ${Date.now() - sent} ms`); throw error; });
 
         // Forgets this request's entry, not that of a newer request for the same URL made after the caches were cleared
         const forget = () => { if (this.requestCache.get(cacheKey) === entry) { this.requestCache.delete(cacheKey); } };

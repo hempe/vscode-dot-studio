@@ -27,7 +27,7 @@ Each of these goes only to a server you configured or a URL you entered, except 
 
 Buttons and links that open a page in your browser, and only when you click them: the documentation of a diagnostic code in the Error List (learn.microsoft.com), the token page of a feed that rejected its token (Azure DevOps, GitHub), the review page (below), and **.NET: Report Issue...** (also the **Report Issue** button when the refactorings can't load into the C# language server): it shows the report (versions, the extension's recent log lines with passwords and tokens replaced by `***`) in an editor for you to review, then opens a new GitHub issue with that text in your browser; nothing is sent until you submit it there ([Report Issue](troubleshooting.md#report-issue)).
 
-The review prompt asks, at most twice, whether you would write a review: not in the first 14 days after you first opened a solution, and only after use on 5 different days; **Later** asks once more 60 days later at the earliest, **Don't Ask Again** ends it. **Write a Review** opens the review page of the store your editor installs from (the Visual Studio Marketplace in VS Code, Open VSX in VSCodium, Cursor and Windsurf). The days are counted on your machine and sent nowhere.
+The review prompt asks, at most twice, whether you would write a review: not in the first 14 days after you first opened a solution, and only after use on 5 different days; **Later** asks once more 60 days later at the earliest, **Don't Ask Again** ends it. **Write a Review** opens the review page of the store your editor installs from (the Visual Studio Marketplace in VS Code, Open VSX in VSCodium and the other Open VSX editors). The days are counted on your machine and sent nowhere.
 
 ## The programs it starts
 

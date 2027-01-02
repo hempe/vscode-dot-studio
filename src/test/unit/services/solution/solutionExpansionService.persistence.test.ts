@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
+import { expansionStateKey, SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
 import { ProjectNode } from '../../../../types';
 import { NodeIdService } from '../../../../services/solution/nodeIdService';
 
 // Mock vscode and context
 vi.mock('vscode', () => ({}));
+vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => ({ solutionPath: '/workspace/S.sln', getProject: () => undefined }) } }));
 
 describe('SolutionExpansionService Dependencies Persistence Fix', () => {
 
@@ -14,7 +15,10 @@ describe('SolutionExpansionService Dependencies Persistence Fix', () => {
             const temporaryId = NodeIdService.generateTemporaryId('file', '/workspace');
             const saved: string[][] = [];
             const context = {
-                workspaceState: { get: () => [projectId, temporaryId], update: (_key: string, value: string[]) => { saved.push(value); return Promise.resolve(); } },
+                workspaceState: {
+                    get: (key: string, fallback?: unknown) => key === 'solutionTreeExpandedBySolution' ? { [expansionStateKey('/workspace/S.sln')]: [projectId, temporaryId] } : fallback,
+                    update: (key: string, value: Record<string, string[]>) => { if (key === 'solutionTreeExpandedBySolution') { saved.push(value[expansionStateKey('/workspace/S.sln')]); } return Promise.resolve(); },
+                },
             } as any;
             const tree: ProjectNode[] = [{ type: 'solution', name: 'S', nodeId: NodeIdService.generateSolutionId('/workspace/S.sln'), expanded: true,
                 children: [{ type: 'project', name: 'ProjectA', nodeId: projectId, expanded: false }] }];
@@ -68,7 +72,7 @@ describe('SolutionExpansionService Dependencies Persistence Fix', () => {
             await SolutionExpansionService.restoreExpansionStates(incompleteTreeData, mockContext);
 
             // Verify that expansion state was read from workspace
-            expect(mockContext.workspaceState.get).toHaveBeenCalledWith('solutionTreeExpanded', []);
+            expect(mockContext.workspaceState.get).toHaveBeenCalledWith('solutionTreeExpandedBySolution');
 
             // The key test: The method should not throw errors and should complete successfully
             // even when trying to restore expansion state for nodes that don't exist yet

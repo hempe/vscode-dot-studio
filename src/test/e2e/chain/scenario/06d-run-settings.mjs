@@ -120,7 +120,7 @@ export default {
             },
             run: async ctx => {
                 const log = sleepLog(ctx);
-                writeFiles(ctx, {
+                await writeFiles(ctx, {
                     'RunSettings/Directory.Build.props': '<Project><PropertyGroup><RunSettingsFilePath>$(MSBuildThisFileDirectory)team.runsettings</RunSettingsFilePath></PropertyGroup></Project>\n',
                     'RunSettings/team.runsettings': `<?xml version="1.0" encoding="utf-8"?>
 <RunSettings>
@@ -219,6 +219,9 @@ export default {
                 renameSync(ctx.at('RunSettings', 'team.runsettings'), ctx.at('RunSettings', 'team.runsettings.renamed'));
                 const t = await testing(ctx);
                 await t.clearResults();
+                // the Testing view in the side bar again (6.42's Debug Test left Run and Debug there): the Cancel button the run's wait
+                // watches is in its title, and the wait for the run's start ran its 20 s (2026-12-30)
+                await t.show();
                 const entries = await t.runAndRead(() => ctx.L.runCommand(ctx.win, 'Test: Run All Tests'), allRan(t), 600);
                 ctx.record('still-run', allRan(t)(entries), brief(t.leaves(entries)));
                 ctx.record('param-fails', t.leaves(entries, 'A >').find(e => e.name === 'Param')?.state === 'failed', brief(t.leaves(entries, 'A >')));
@@ -230,7 +233,7 @@ export default {
             expect: recorded(['still-run', 'param-fails', 'sleeps-passed', 'says-cant-read']),
         },
         {
-            id: '6.44', title: 'Clean-up: RunSettings/ out of Contoso.slnx and deleted', budget: 120,
+            id: '6.44', title: 'Clean-up: RunSettings/ out of Contoso.slnx and deleted', budget: 120, cleanup: '6.40',
             tour: { do: '(Contoso.slnx back as it was; RunSettings/ deleted)', expect: 'The Testing view lists Contoso\'s three test projects only.' },
             run: async ctx => {
                 await debuggerOf(ctx).stopLeftover();

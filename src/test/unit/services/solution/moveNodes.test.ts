@@ -63,7 +63,7 @@ import { NodeIdService } from '../../../../services/solution/nodeIdService';
 import { solutionDropNode } from '../../../../services/solution/solutionDropNodes';
 import { ProjectItemsService } from '../../../../services/project/items/projectItemsService';
 import { SolutionTreeService } from '../../../../services/solution/solutionTreeService';
-import { SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
+import { expansionStateKey, SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
 import { ProjectNode } from '../../../../types';
 import { withDotnet } from '../../testSupport/dotnet';
 
@@ -256,8 +256,8 @@ describe('SolutionActionService.moveNodes (drag & drop)', () => {
         const slnx = new Solution(at('TestHierarchy.slnx'));
         for (let i = 0; i < 100 && !slnx.isInitialized; i++) await new Promise(r => setTimeout(r, 10));
         (SolutionService.current as any).activeSolution = slnx;
-        let saved: string[] = [];
-        const ctx = { workspaceState: { get: (_key: string, fallback: string[]) => saved.length ? saved : fallback, update: (_key: string, value: string[]) => { saved = value; } } } as any;
+        const stored = new Map<string, unknown>();
+        const ctx = { workspaceState: { get: (key: string, fallback?: unknown) => stored.has(key) ? stored.get(key) : fallback, update: (key: string, value: unknown) => { stored.set(key, value); } } } as any;
         const all = (nodes: ProjectNode[]): ProjectNode[] => nodes.flatMap(node => [node, ...all(node.children ?? [])]);
         const child = (parent: ProjectNode, name: string) => parent.children!.find(node => node.name === name)!;
         try {
@@ -274,7 +274,7 @@ describe('SolutionActionService.moveNodes (drag & drop)', () => {
 
             const toolsAfter = all(after).find(node => node.nodeId === tools.nodeId)!;
             expect(toolsAfter.expanded).toBe(true);
-            expect(saved).toContain(tools.nodeId);
+            expect((stored.get('solutionTreeExpandedBySolution') as Record<string, string[]>)[expansionStateKey(slnx.solutionPath)]).toContain(tools.nodeId);
             expect(revealed).toEqual([child(toolsAfter, 'StandaloneProject').nodeId, child(toolsAfter, 'Shared').nodeId]);
             // The folder's id comes from its path in a .slnx without Id attributes
             expect(revealed[1]).not.toBe(shared.nodeId);

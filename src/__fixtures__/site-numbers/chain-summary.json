@@ -1,0 +1,73 @@
+{
+  "seconds": 407,
+  "counts": {
+    "pass": 4,
+    "fail": 1,
+    "not-run": 3,
+    "xfail": 0
+  },
+  "exitCode": 1,
+  "nothingRan": false,
+  "results": [
+    {
+      "step": "5.6",
+      "assertion": "5.6/run",
+      "title": "Nullable changed on the page is a one-line change of the .csproj",
+      "result": "fail",
+      "detail": "the Properties tab did not open",
+      "seconds": 31.3
+    },
+    {
+      "step": "5.6",
+      "assertion": "5.6/declared-enable",
+      "title": "Nullable changed on the page is a one-line change of the .csproj",
+      "result": "not-run",
+      "detail": "the step failed before",
+      "seconds": 0
+    },
+    {
+      "step": "5.6",
+      "assertion": "5.6/one-line-diff",
+      "title": "Nullable changed on the page is a one-line change of the .csproj",
+      "result": "not-run",
+      "detail": "the step failed before",
+      "seconds": 0
+    },
+    {
+      "step": "5.6",
+      "assertion": "5.6/field-follows",
+      "title": "Nullable changed on the page is a one-line change of the .csproj",
+      "result": "not-run",
+      "detail": "the step failed before",
+      "seconds": 0
+    },
+    {
+      "step": "5.1",
+      "assertion": "5.1/run",
+      "title": "Properties in the project's menu opens one tab per project with the pages Application, Build, Package, Debug",
+      "result": "pass",
+      "seconds": 16.4
+    },
+    {
+      "step": "5.1",
+      "assertion": "5.1/tab-opens",
+      "title": "Properties in the project's menu opens one tab per project with the pages Application, Build, Package, Debug",
+      "result": "pass",
+      "seconds": 0
+    },
+    {
+      "step": "5.1",
+      "assertion": "5.1/four-pages",
+      "title": "Properties in the project's menu opens one tab per project with the pages Application, Build, Package, Debug",
+      "result": "pass",
+      "seconds": 0
+    },
+    {
+      "step": "5.1",
+      "assertion": "5.1/one-tab-per-project",
+      "title": "Properties in the project's menu opens one tab per project with the pages Application, Build, Package, Debug",
+      "result": "pass",
+      "seconds": 0
+    }
+  ]
+}

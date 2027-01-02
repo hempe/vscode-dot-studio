@@ -12,6 +12,7 @@ import { FileNestingService, NestedFile } from '../services/solution/fileNesting
 import { Settings } from '../services/shared/settings';
 import { NodeId, NodeIdService } from '../services/solution/nodeIdService';
 import { logger } from './logger';
+import { t } from './i18n';
 import { FILE_GONE_MS } from './fileGone';
 import { ProjectChild } from '../types';
 import { dependencyCategories, dependencyNodes, ProjectDependency } from './dependencyNodes';
@@ -24,7 +25,7 @@ import { holdsProject, inNestedProject } from '../services/project/items/project
 import { ProjectItems, pathKey } from '../services/project/items/projectItems';
 import { declaredItems } from '../services/project/items/declaredItems';
 import { inCompileOrder, isFsharpProject, moveAvailability, orderByCompile } from '../services/project/items/fsharpOrder';
-import { changedSince, unlistedEntries } from '../services/project/items/unseenFiles';
+import { changedSince, isUserFile, unlistedEntries } from '../services/project/items/unseenFiles';
 import { INCLUDED_ITEM, EXCLUDED_ITEM, LINKED_ITEM, MISSING_ITEM } from './contextMenus';
 import { OwnWrites } from '../services/shared/ownWrites';
 import { globLiteral } from '../services/shared/globLiteral';
@@ -88,6 +89,11 @@ export class Project {
     /** Lazy folder watchers, per folder: the watcher and its three listeners, released together */
     private _folderWatchers: Map<string, vscode.Disposable[]> = new Map();
     private _reevaluateTimer?: ReturnType<typeof setTimeout>; // New files: evaluate once a burst is over
+    /**
+     * The burst the timer evaluates for: the new files that asked for it, and whether anything else did (a deletion of a listed file, a
+     * project edit). A burst of new files only, all gone again when it ends (an editor's temporary file of a safe save), evaluates nothing.
+     */
+    private _burst: { appeared: Set<string>; other: boolean } = { appeared: new Set(), other: false };
     private _retryTimer?: ReturnType<typeof setTimeout>; // A failed evaluation: try again after its delay
     private _goneTimer?: ReturnType<typeof setTimeout>; // The project file was deleted: waits for it to come back (a replaced file)
     private _evaluatedProjectFile?: string; // Stamp of the project file the last evaluation was asked for
@@ -314,9 +320,10 @@ export class Project {
             await this.reevaluateItemsIfProjectFileChanged();
         } else {
             // Other file created: one the cached item list already includes (a checkout recreating it) needs no
-            // MSBuild; an unknown one shows as excluded until evaluated again, once per burst of new files
-            if (!ProjectItemsService.instance.get(this._projectPath)?.isIncluded(filePath)) {
-                this.scheduleReevaluation();
+            // MSBuild, nor does a .user file (the SDK leaves them out: it shows with Show All Files); an unknown one shows as
+            // excluded until evaluated again, once per burst of new files, and not at all when it is gone by then (#229)
+            if (!ProjectItemsService.instance.get(this._projectPath)?.isIncluded(filePath) && !isUserFile(filePath)) {
+                this.scheduleReevaluation([filePath]);
             }
             await this.handleFileSystemChange(filePath, 'created');
         }
@@ -788,7 +795,8 @@ export class Project {
             if (this.kind === 'dotnet') {
                 items.push({
                     type: 'dependencies',
-                    name: 'Dependencies',
+                    // In VS Code's language, as Visual Studio's (the webview goes by the type)
+                    name: t('Dependencies'),
                     nodeId: NodeIdService.generateDependenciesId(this._projectPath),
                     hasChildren: true
                 });
@@ -1098,15 +1106,32 @@ export class Project {
     }
 
     /** New files may match a glob: evaluate again when no file was created for a moment */
-    private scheduleReevaluation(): void {
+    /**
+     * Evaluates again once the burst of watcher events is over (each event restarts the wait).
+     * @param appeared new files or folders that may be missing from the item list: they ask only while they exist, so a file
+     * written and deleted within the burst (a safe save's `Program.cs~RF1a2b.TMP`, vim's `4913`) costs no evaluation. Without
+     * it, the evaluation runs in any case.
+     */
+    private scheduleReevaluation(appeared?: readonly string[]): void {
         if (this._disposed) {
             return;
+        }
+        if (appeared) {
+            appeared.forEach(entry => this._burst.appeared.add(entry));
+        } else {
+            this._burst.other = true;
         }
         if (this._reevaluateTimer) {
             clearTimeout(this._reevaluateTimer);
         }
         this._reevaluateTimer = setTimeout(() => {
             this._reevaluateTimer = undefined;
+            const burst = this._burst;
+            this._burst = { appeared: new Set(), other: false };
+            if (!burst.other && ![...burst.appeared].some(entry => fs.existsSync(entry))) {
+                log.debug(`New files of ${this.name} gone again, not evaluating: ${[...burst.appeared].map(entry => path.basename(entry)).join(', ')}`);
+                return;
+            }
             void this.reevaluateItems();
         }, REEVALUATE_AFTER_CREATE_MS);
     }
@@ -1134,7 +1159,8 @@ export class Project {
         if (unseen.length > 0) {
             log.debug(`Possibly new in ${folderPath}, evaluating again: ${unseen.join(', ')}`);
             unseen.forEach(key => this._reevaluatedFor.add(key));
-            this.scheduleReevaluation();
+            // Asks while one of them is still there: the folder's own change (a file moved in) for any of its unlisted entries
+            this.scheduleReevaluation(unlisted);
         }
     }
 

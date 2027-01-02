@@ -4,6 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute } from 'node:path';
+import { writeFileWhenFree } from '../../files.mjs';
 import { json } from '../steps-lib.mjs';
 
 /** lib-testing.mjs's view of the Testing view */
@@ -12,11 +13,15 @@ export const hasResult = entry => ['passed', 'failed', 'errored', 'error', 'skip
 export const brief = entries => JSON.stringify(entries.map(e => `${e.key} [${e.state}]`));
 export const notRun = e => e.state === 'unset' || e.state === '';
 
-/** Files written into the workspace (paths below it) */
-export function writeFiles(ctx, files) {
+/**
+ * Files written into the workspace (paths below it), each again until it can be written (files.mjs's writeFileWhenFree): on Windows the C#
+ * server's BuildHost reads a project file it reloads while the step writes it (EBUSY: S-netfx.3 on Legacy.App.csproj right after the reset
+ * restored it). `options` go to writeFileWhenFree (seconds, interval, write).
+ */
+export async function writeFiles(ctx, files, options = {}) {
     for (const [path, text] of Object.entries(files)) {
         mkdirSync(dirname(ctx.at(path)), { recursive: true });
-        writeFileSync(ctx.at(path), text);
+        await writeFileWhenFree(ctx.at(path), text, { seconds: 60, ...options });
     }
 }
 

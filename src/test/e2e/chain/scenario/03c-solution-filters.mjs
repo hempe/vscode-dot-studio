@@ -327,7 +327,10 @@ export default {
                 ctx.record('core-warning-listed', await ctx.waitFor(async () => live(await problems('CoreWarning.cs', 'WorkerWarning.cs')), 120, 500), json(await problems('CoreWarning.cs', 'WorkerWarning.cs')));
                 // the server analyses project by project; before #64's Reload Window Shop.Worker's came within a second of Shop.Core's: none
                 // may come within 5 s
-                const workerShowed = await ctx.waitFor(async () => (await problems('WorkerWarning.cs', 'CoreWarning.cs')).length > 0, 5, 500);
+                // only WorkerWarning.cs's own file row counts: when the filter had not applied within problems()'s 5 s, CoreWarning.cs's rows
+                // were still listed and counted as Shop.Worker's (a local run, 2026-12-30: the list was [] once the filter applied)
+                const workerRows = async () => (await problems('WorkerWarning.cs', 'CoreWarning.cs')).filter(row => row.startsWith('WorkerWarning.cs'));
+                const workerShowed = await ctx.waitFor(async () => (await workerRows()).length > 0, 5, 500);
                 ctx.record('no-worker-warning', !workerShowed, json(await problems('WorkerWarning.cs', 'CoreWarning.cs')));
                 await filter.fill('');
                 await win.keyboard.press('Control+Shift+m');
@@ -366,7 +369,7 @@ export default {
             expect: recorded(['three-of-n', 'server-opens-with-worker', 'no-reload-offered', 'still-three-after-reload', 'worker-loaded', 'slnf-unchanged']),
         },
         {
-            id: '3.45', title: 'Clean-up: Contoso.slnx open again (Reload Window: the server with every project), the filters and the added files gone', budget: 240,
+            id: '3.45', title: 'Clean-up: Contoso.slnx open again (Reload Window: the server with every project), the filters and the added files gone', budget: 240, cleanup: '3.34',
             tour: { do: '(the sample as it was: Contoso.slnx opened, Shop.slnf, Web.slnf, the three .cs files and .vs deleted, the settings put back, the window reloaded)', expect: 'The solution row says Contoso with every project.' },
             run: async ctx => {
                 await fresh(ctx);

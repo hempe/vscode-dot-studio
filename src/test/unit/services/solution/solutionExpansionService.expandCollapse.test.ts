@@ -7,11 +7,11 @@ const mockGrpcChildren = vi.fn();
 const mockGetActiveSolution = vi.fn();
 const mockIsUnloaded = vi.fn();
 vi.mock('../../../../services/solution/solutionService', () => ({ SolutionService: { getActiveSolution: () => mockGetActiveSolution() } }));
-vi.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { isUnloaded: (...args: unknown[]) => mockIsUnloaded(...args) } }));
+vi.mock('../../../../services/solution/unloadedProjects', () => ({ UnloadedProjects: { isUnloaded: (...args: unknown[]) => mockIsUnloaded(...args), activeFilter: () => undefined } }));
 
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
+import { expansionStateKey, SolutionExpansionService } from '../../../../services/solution/solutionExpansionService';
 import { registerTreeNodeContributor } from '../../../../services/solution/treeNodeContributors';
 
 // The features' nodes, asked in the order the activation registers them: analyzers, packages, gRPC references
@@ -67,13 +67,15 @@ const makeProject = () => {
 
 let project: ReturnType<typeof makeProject>;
 
+/** The open rows of the solution, stored as for a solution shown before (a workspace that has used the tree) */
 const makeContext = (saved: NodeIdString[] = []) => {
-    let state = saved;
+    // with the old key as this version keeps it: the open rows of the solution open now
+    const values = new Map<string, unknown>([['solutionTreeExpandedBySolution', { [expansionStateKey(solutionPath)]: saved }], ['solutionTreeExpanded', saved]]);
     return {
-        saved: () => state,
+        saved: () => (values.get('solutionTreeExpandedBySolution') as Record<string, NodeIdString[]>)[expansionStateKey(solutionPath)],
         workspaceState: {
-            get: (_key: string, fallback: unknown) => state ?? fallback,
-            update: vi.fn((_key: string, value: NodeIdString[]) => { state = value; return Promise.resolve(); }),
+            get: (key: string, fallback: unknown) => values.has(key) ? values.get(key) : fallback,
+            update: vi.fn((key: string, value: unknown) => { values.set(key, value); return Promise.resolve(); }),
         },
     };
 };
@@ -309,6 +311,27 @@ describe('Collapse All', () => {
     });
 });
 
+describe('open rows remembered below a node expanded by hand', () => {
+    // A solution opened expanded the first time shows its projects closed; the folders remembered open in one (from an earlier
+    // solution file of the same projects, a .slnx next to a .sln) open with their contents when the project is expanded
+    it('a remembered open folder and its open subfolder come with their contents, not as empty open rows', async () => {
+        const nodes = tree();
+        const context = makeContext([ids.solution, ids.pages, ids.shared]);
+        await SolutionExpansionService.handleExpandNode(ids.project, nodes, async () => undefined, context as never);
+        expect(find(nodes, ids.pages)?.expanded).toBe(true);
+        expect(names(find(nodes, ids.pages)?.children)).toEqual(['Shared', 'Index.cshtml']);
+        expect(find(nodes, ids.shared)?.expanded).toBe(true);
+        expect(names(find(nodes, ids.shared)?.children)).toEqual(['_Layout.cshtml']);
+    });
+
+    it('folders not remembered open stay closed and are not read', async () => {
+        const nodes = tree();
+        await SolutionExpansionService.handleExpandNode(ids.project, nodes, async () => undefined, makeContext([ids.solution]) as never);
+        expect(!!find(nodes, ids.pages)?.expanded).toBe(false);
+        expect(project.getFolderChildren).not.toHaveBeenCalled();
+    });
+});
+
 describe('restoring the open nodes after a reload', () => {
     it('reopens a project with its Dependencies and their categories', async () => {
         const nodes = tree();
@@ -366,7 +389,8 @@ describe('restoring the open nodes after a reload', () => {
         mockGetActiveSolution.mockReturnValue(undefined);
         const nodes = tree();
         await SolutionExpansionService.restoreExpansionStates(nodes, makeContext([ids.project]) as never);
-        expect(find(nodes, ids.project)?.expanded).toBe(true);
+        // The open rows are the solution's: without one there are none to restore
+        expect(find(nodes, ids.project)?.expanded).toBeFalsy();
         expect(project.getRootChildren).not.toHaveBeenCalled();
     });
 });
@@ -385,5 +409,25 @@ describe('Sync with Active Document loads what it opens', () => {
     it('finds nothing in a project that left the solution', async () => {
         mockGetActiveSolution.mockReturnValue({ getProject: () => undefined });
         expect(await SolutionExpansionService.revealPath('/ws/Web/Program.cs', tree(), makeContext() as never)).toBeUndefined();
+    });
+});
+
+describe('a tree rebuilt while a node loads its children', () => {
+    it('keeps that node open: it is remembered open before its children load (check-emit-generated: Analyzers closed again on Linux CI)', async () => {
+        const context = makeContext([ids.solution]);
+        const nodes = tree();
+        await SolutionExpansionService.handleExpandNode(ids.project, nodes, async () => undefined, context as never);
+        // Dependencies' children come slowly (the analyzers ask MSBuild); meanwhile a file change rebuilds the tree from the open rows
+        let release: (() => void) | undefined;
+        mockAnalyzerChildren.mockImplementationOnce(() => new Promise(resolve => { release = () => resolve(undefined); }));
+        const opening = SolutionExpansionService.handleExpandNode(ids.dependencies, nodes, async () => undefined, context as never);
+        await vi.waitFor(() => expect(release).toBeDefined());
+        const rebuilt = tree();
+        await SolutionExpansionService.restoreExpansionStates(rebuilt, context as never);
+        release!();
+        await opening;
+
+        expect(find(rebuilt, ids.dependencies)?.expanded).toBe(true);
+        expect(names(find(rebuilt, ids.dependencies)?.children)).toEqual(['Packages']);
     });
 });

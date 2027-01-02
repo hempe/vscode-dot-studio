@@ -9,8 +9,29 @@ import { NodeType, ProjectNode } from '../../types';
 import { Project } from '../../core/Project';
 import { NodeIdString } from '../../types/nodeId';
 import { contributedChildren } from './treeNodeContributors';
+import { pathKey } from '../project/items/projectItems';
 
 const log = logger('SolutionExpansionService');
+
+/**
+ * The open rows of the tree per solution, as Visual Studio keeps them in each solution's .suo: solution file (or the solution filter
+ * that was opened) → node ids (workspace state)
+ */
+const EXPANDED_BY_SOLUTION_KEY = 'solutionTreeExpandedBySolution';
+/**
+ * Before 2.0: one set of open rows for every solution of the workspace. Given to the solution open when the map above is first made,
+ * and kept after that as the open rows of the solution open now: what a version before 2.0 reads when someone goes back to it
+ */
+const LEGACY_EXPANDED_KEY = 'solutionTreeExpanded';
+/** 2.0 before its release: the solutions this workspace had shown, by node id (read once, with the set above; no release reads it) */
+const LEGACY_SHOWN_KEY = 'solutionTreeShown';
+
+/** The key of a solution or filter file in the stored map: case does not count where the file system ignores it */
+export const expansionStateKey = (file: string) => pathKey(path.normalize(file));
+const solutionKey = expansionStateKey;
+
+/** What the expansion state needs of the extension context */
+type StateContext = Pick<vscode.ExtensionContext, 'workspaceState'>;
 
 /** Where a drop went and what it moved or copied, to show them once the tree is rebuilt */
 export interface DropResult {
@@ -64,6 +85,13 @@ export class SolutionExpansionService {
 
             // First, set loading state and send updated tree
             await this._updateNodeExpansionState(nodeId, true, undefined, cachedSolutionData, true);
+            // Remembered open at once, not only once its children are there: a tree rebuilt meanwhile (a file change, a build's output)
+            // restores the open rows from what is remembered, and showed this one closed again (the analyzers ask MSBuild, seconds)
+            const openNow = this.getExpansionState(context);
+            if (!openNow.has(nodeId)) {
+                openNow.add(nodeId);
+                this.saveExpansionState(openNow, context);
+            }
             await updateWebviewCallback();
 
             let children: ProjectNode[] = [];
@@ -187,6 +215,9 @@ export class SolutionExpansionService {
             // nested files (Index.cshtml.cs under Index.cshtml) come with their parent
             const loadsChildren = !['solution', 'file', 'solutionItem', 'generatedFile'].includes(node.type);
             await this._updateNodeExpansionState(nodeId, true, loadsChildren ? children : undefined, cachedSolutionData, false, expandedIds);
+            if (cachedSolutionData) {
+                await this._loadOpenDescendants(SolutionTreeService.findNodeById(nodeId, cachedSolutionData), expandedIds, cachedSolutionData);
+            }
 
             // Update expansion state in persistent storage
             const expandedNodes = this.getExpandedNodePaths(cachedSolutionData || []);
@@ -199,6 +230,10 @@ export class SolutionExpansionService {
             log.error('Error expanding node:', error);
             // Reset loading state on error
             await this._updateNodeExpansionState(nodeId, false, undefined, cachedSolutionData, false);
+            const open = this.getExpansionState(context);
+            if (open.delete(nodeId)) {
+                this.saveExpansionState(open, context);
+            }
             await updateWebviewCallback();
         }
     }
@@ -475,6 +510,24 @@ export class SolutionExpansionService {
     }
 
     /**
+     * The rows below a node expanded by hand that are remembered open (marked open by `updateNodeInTree`) get their children, parents
+     * first: without them they showed as open rows with nothing in them (a project of a solution shown the first time, whose folders
+     * were open under another solution file of the same projects)
+     */
+    private static async _loadOpenDescendants(node: ProjectNode | null | undefined, expandedIds: Set<NodeIdString>, treeData: ProjectNode[]): Promise<void> {
+        for (const child of node?.children ?? []) {
+            if (!expandedIds.has(child.nodeId)) {
+                continue;
+            }
+            child.expanded = true;
+            if (!child.children?.length && !['solution', 'file', 'solutionItem', 'generatedFile'].includes(child.type)) {
+                await this._loadChildrenForNode(child.nodeId, child.type, treeData);
+            }
+            await this._loadOpenDescendants(SolutionTreeService.findNodeById(child.nodeId, treeData), expandedIds, treeData);
+        }
+    }
+
+    /**
      * Gets all expanded node IDs from the tree (prioritizes nodeId over path)
      */
     private static getExpandedNodePaths(nodes: ProjectNode[]): Set<NodeIdString> {
@@ -498,17 +551,110 @@ export class SolutionExpansionService {
     }
 
     /**
-     * Saves expansion state to workspace storage
+     * The file the open rows are remembered for: the solution filter when one is open (Visual Studio keeps a filter's user options
+     * apart from its solution's), else the solution file. Undefined without an open solution.
      */
-    static saveExpansionState(expandedNodes: Set<NodeIdString>, context: vscode.ExtensionContext): void {
-        context.workspaceState.update('solutionTreeExpanded', Array.from(expandedNodes));
+    private static _stateFile(): { file: string; solutionPath: string } | undefined {
+        const solutionPath = SolutionService.getActiveSolution()?.solutionPath;
+        if (!solutionPath) {
+            return undefined;
+        }
+        return { file: UnloadedProjects.activeFilter(solutionPath)?.filterPath ?? solutionPath, solutionPath };
+    }
+
+    private static _all(state: vscode.Memento): Record<string, NodeIdString[]> {
+        return state.get<Record<string, NodeIdString[]>>(EXPANDED_BY_SOLUTION_KEY) ?? {};
+    }
+
+    /** Saves the open rows of the open solution (or filter) */
+    static saveExpansionState(expandedNodes: Set<NodeIdString>, context: StateContext): void {
+        const target = this._stateFile();
+        if (!target) {
+            return;
+        }
+        const all = this._all(context.workspaceState);
+        const ids = Array.from(expandedNodes);
+        void context.workspaceState.update(EXPANDED_BY_SOLUTION_KEY, { ...all, [solutionKey(target.file)]: ids });
+        void context.workspaceState.update(LEGACY_EXPANDED_KEY, ids);
+    }
+
+    /** The old key holds the open rows of the solution open now (a version before 2.0 reads them) */
+    private static _mirror(state: vscode.Memento, ids: readonly NodeIdString[]): void {
+        const legacy = state.get<NodeIdString[]>(LEGACY_EXPANDED_KEY);
+        if (!legacy || legacy.length !== ids.length || legacy.some((id, i) => id !== ids[i])) {
+            void state.update(LEGACY_EXPANDED_KEY, [...ids]);
+        }
     }
 
     /**
-     * Gets expansion state from workspace storage
+     * The open rows of the open solution (or filter). One not shown before opens expanded, as in Visual Studio: its row open with
+     * its projects and solution folders listed, those closed; that is remembered at once, so a solution row closed on purpose stays
+     * closed. A workspace from before 2.0 (one set for all solutions) gives its set to the solution open when it is first read.
      */
-    static getExpansionState(context: vscode.ExtensionContext): Set<NodeIdString> {
-        return new Set<NodeIdString>(context.workspaceState.get<NodeIdString[]>('solutionTreeExpanded', []) ?? []);
+    static getExpansionState(context: StateContext): Set<NodeIdString> {
+        const target = this._stateFile();
+        if (!target) {
+            return new Set();
+        }
+        const state = context.workspaceState;
+        const all = this._all(state);
+        const stored = all[solutionKey(target.file)];
+        if (stored) {
+            this._mirror(state, stored);
+            return new Set(stored);
+        }
+        const solutionId = NodeIdService.generateSolutionId(target.solutionPath);
+        // The old set is a solution's only before the map exists (a workspace from before 2.0); after that it mirrors the open solution
+        const migrating = state.get(EXPANDED_BY_SOLUTION_KEY) === undefined;
+        const legacy = migrating ? state.get<NodeIdString[]>(LEGACY_EXPANDED_KEY) : undefined;
+        const legacyShown = migrating ? state.get<NodeIdString[]>(LEGACY_SHOWN_KEY) : undefined;
+        const expanded = new Set<NodeIdString>(legacy ?? []);
+        // Shown before: recorded as such, or (a version that did not record them) open rows remembered
+        const shown = legacyShown ? legacyShown.includes(solutionId) : expanded.size > 0;
+        if (!shown) {
+            expanded.add(solutionId);
+        }
+        void state.update(EXPANDED_BY_SOLUTION_KEY, { ...all, [solutionKey(target.file)]: [...expanded] });
+        this._mirror(state, [...expanded]);
+        if (legacyShown !== undefined) {
+            void state.update(LEGACY_SHOWN_KEY, undefined);
+        }
+        return expanded;
+    }
+
+    /** The workspace state, for what runs without the extension context (a renamed solution) */
+    private static _state?: vscode.Memento;
+
+    static initialize(state: vscode.Memento): void {
+        this._state = state;
+    }
+
+    /**
+     * A renamed solution file keeps its open rows: they move to the new file, and its solution row (whose node id changes with its
+     * path) stays open or closed as it was, also in the sets of its filters
+     */
+    static async solutionRenamed(oldPath: string, newPath: string): Promise<void> {
+        const state = this._state;
+        if (!state) {
+            return;
+        }
+        const oldId = NodeIdService.generateSolutionId(oldPath);
+        const newId = NodeIdService.generateSolutionId(newPath);
+        const all: Record<string, NodeIdString[]> = {};
+        for (const [file, ids] of Object.entries(this._all(state))) {
+            all[file] = ids.map(id => id === oldId ? newId : id);
+        }
+        const oldKey = solutionKey(oldPath);
+        const newKey = solutionKey(newPath);
+        if (oldKey !== newKey && all[oldKey]) {
+            all[newKey] = all[oldKey];
+            delete all[oldKey];
+        }
+        await state.update(EXPANDED_BY_SOLUTION_KEY, all);
+        const legacy = state.get<NodeIdString[]>(LEGACY_EXPANDED_KEY);
+        if (legacy?.includes(oldId)) {
+            await state.update(LEGACY_EXPANDED_KEY, legacy.map(id => id === oldId ? newId : id));
+        }
     }
 
     /**
@@ -516,8 +662,8 @@ export class SolutionExpansionService {
      */
     static async restoreExpansionStates(
         treeData: ProjectNode[],
-        context: vscode.ExtensionContext
-    ): Promise<void> {
+        context: StateContext
+    ): Promise<Set<NodeIdString>> {
 
         try {
 
@@ -535,7 +681,7 @@ export class SolutionExpansionService {
             const expansionPaths = this.getExpansionState(context);
 
             if (!expansionPaths || expansionPaths.size === 0) {
-                return;
+                return new Set();
             }
 
 
@@ -581,44 +727,74 @@ export class SolutionExpansionService {
                 this.saveExpansionState(validExpansionPaths, context);
             }
 
-            // Restore expansion states and load children for valid nodes
-            // Parents before their children: a folder is found in the tree only once the node around it has loaded its children.
-            // The path does not tell the order (a project's .csproj path is longer than the paths of its folders), so a node
-            // that is not in the tree yet waits for the next pass, which comes when another one has loaded its children
-            let pending = [...validExpansionPaths].sort((a, b) => (NodeIdService.parse(a).path?.length ?? 0) - (NodeIdService.parse(b).path?.length ?? 0));
-            while (pending.length > 0) {
-                const waiting: NodeIdString[] = [];
-                for (const expandedId of pending) {
-                    const nodeType = NodeIdService.parse(expandedId).type;
-                    if (!nodeType) {
-                        continue;
-                    }
-                    log.debug(`Restoring expansion for: ${expandedId} (${nodeType})`);
-
-                    // Set expanded = true in the tree
-                    if (!SolutionTreeService.updateNodeInTree(treeData, expandedId, { expanded: true })) {
-                        waiting.push(expandedId);
-                        continue;
-                    }
-
-                    // Load children for the expanded node
-                    await this._loadChildrenForNode(expandedId, nodeType, treeData);
-
-                    log.debug(`Successfully restored and loaded children for: ${expandedId}`);
-                }
-                // None was found: they are gone (a folder that was deleted or moved, expected after a rebuild or a delete: no error on every refresh)
-                if (waiting.length === pending.length) {
-                    waiting.forEach(id => log.debug(`Failed to update expansion state for node: ${id}`));
-                    break;
-                }
-                pending = waiting;
-            }
-
+            await this._open(validExpansionPaths, treeData);
             // Log final tree structure after restoration
             logTreeStructure(treeData);
-
+            return validExpansionPaths;
         } catch (error) {
             log.error('Error restoring expansion states:', error);
+            return new Set();
+        }
+    }
+
+    /**
+     * Rows opened or closed while the tree was rebuilt: restoreExpansionStates read the open rows before the user changed them (a
+     * Collapse All, a row opened while a file change rebuilt the tree), so the rebuilt tree is brought to what is remembered now. Call it
+     * right before the tree becomes the shown one: after its last check it returns without waiting for anything.
+     */
+    static async followChangesSince(applied: Set<NodeIdString>, treeData: ProjectNode[], context: StateContext): Promise<void> {
+        let done = applied;
+        // a few rounds: each may load children, and the user may go on meanwhile
+        for (let round = 0; round < 5; round++) {
+            const now = this.getExpansionState(context);
+            const opened = [...now].filter(id => !done.has(id));
+            const closed = [...done].filter(id => !now.has(id));
+            if (opened.length === 0 && closed.length === 0) {
+                return;
+            }
+            for (const id of closed) {
+                SolutionTreeService.updateNodeInTree(treeData, id, { expanded: false });
+            }
+            done = now;
+            if (opened.length > 0) {
+                await this._open(new Set(opened), treeData);
+            }
+        }
+    }
+
+    /** Opens the rows `ids` in the tree and loads their children */
+    private static async _open(ids: Set<NodeIdString>, treeData: ProjectNode[]): Promise<void> {
+        // Restore expansion states and load children for valid nodes
+        // Parents before their children: a folder is found in the tree only once the node around it has loaded its children.
+        // The path does not tell the order (a project's .csproj path is longer than the paths of its folders), so a node
+        // that is not in the tree yet waits for the next pass, which comes when another one has loaded its children
+        let pending = [...ids].sort((a, b) => (NodeIdService.parse(a).path?.length ?? 0) - (NodeIdService.parse(b).path?.length ?? 0));
+        while (pending.length > 0) {
+            const waiting: NodeIdString[] = [];
+            for (const expandedId of pending) {
+                const nodeType = NodeIdService.parse(expandedId).type;
+                if (!nodeType) {
+                    continue;
+                }
+                log.debug(`Restoring expansion for: ${expandedId} (${nodeType})`);
+
+                // Set expanded = true in the tree
+                if (!SolutionTreeService.updateNodeInTree(treeData, expandedId, { expanded: true })) {
+                    waiting.push(expandedId);
+                    continue;
+                }
+
+                // Load children for the expanded node
+                await this._loadChildrenForNode(expandedId, nodeType, treeData);
+
+                log.debug(`Successfully restored and loaded children for: ${expandedId}`);
+            }
+            // None was found: they are gone (a folder that was deleted or moved, expected after a rebuild or a delete: no error on every refresh)
+            if (waiting.length === pending.length) {
+                waiting.forEach(id => log.debug(`Failed to update expansion state for node: ${id}`));
+                break;
+            }
+            pending = waiting;
         }
     }
 

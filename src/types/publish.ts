@@ -121,6 +121,11 @@ export type PublishRequest =
 /** Extension → webview */
 export type PublishMessage =
     | { readonly type: 'init'; readonly payload: PublishInit }
+    /**
+     * The profiles changed on disk (another editor, a git checkout; not the tab's own writes): the page shows the new values but
+     * keeps what the user is doing (the selected profile, settings being edited); `selected` is not set
+     */
+    | { readonly type: 'changed'; readonly payload: PublishInit }
     /** `step`: what an Azure publish is doing (signing in, building, deploying, Kudu's progress) */
     | { readonly type: 'publishing'; readonly profile: string; readonly step?: string }
     /** Azure: `siteUrl` of the app published to; `reason` why it failed */

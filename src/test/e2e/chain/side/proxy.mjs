@@ -96,7 +96,11 @@ export default {
                     cpSync(join(chainNuGetPackages(), name), join(packages.NUGET_PACKAGES, name), { recursive: true });
                 }
                 const without = await restore(ctx, { ...packages, ...proxyEnv(proxyUrl(PORT, false)) }, ['--force-evaluate', '--no-cache']);
-                ctx.record('dotnet-restore-without-the-proxy-s', without.code !== 0 && /error/i.test(without.out) && !proxy.log.slice(before).some(r => r.ok), without.out.slice(0, 600));
+                // dotnet's requests only (NuGet's user agent): VS Code's own (the gallery, its CDN: code-oss/Electron) go through the
+                // proxy with the credentials of http.proxy too, at any time after the reload of S-proxy.1 (Linux CI 53159071402: one fell
+                // into this restore)
+                const byDotnet = proxy.log.slice(before).filter(r => r.ok && /NuGet/i.test(r.agent));
+                ctx.record('dotnet-restore-without-the-proxy-s', without.code !== 0 && /error/i.test(without.out) && !byDotnet.length, `exit ${without.code}; dotnet's requests with the credentials: ${JSON.stringify(byDotnet.slice(0, 5))} | ${without.out.slice(0, 600)}`);
                 const withCredentials = await restore(ctx, { ...packages, ...proxyEnv(proxyUrl(PORT)) }, ['--force-evaluate', '--no-cache']);
                 ctx.record('dotnet-restore-with-them-in-http', withCredentials.code === 0 && /Restored/i.test(withCredentials.out) && !/error/i.test(withCredentials.out), withCredentials.out.slice(0, 600));
                 ctx.record('and-went-through-the-proxy', proxy.log.slice(before).some(r => r.ok && /NuGet/i.test(r.agent)), JSON.stringify(proxy.log.slice(-3)));
@@ -196,8 +200,13 @@ export default {
                 await L.runCommand(win, 'Developer: Reload Window');
                 await ctx.waitFor(async () => await win.locator('.monaco-workbench').count() > 0, 60);
                 // the first request through the proxy brings the login (the check's VS Code made one at its start); when none came by
-                // itself, the solution's NuGet manager makes one
-                let login = await L.modal(win, 20);
+                // itself, the solution's NuGet manager makes one. "By itself" is over once the solution is open (the extension started and
+                // read it): a short look then, not 20 s (it ran its 20 s, 2026-12-30: nothing went through the proxy at the start)
+                let login = await L.modal(win, 1);
+                if (!login) {
+                    await L.settle(win, await ctx.tree());
+                    login = await L.modal(win, 3);
+                }
                 if (!login) {
                     await L.runCommand(win, '.NET: Open NuGet Package Manager for Solution').catch(() => {});
                     login = await L.modal(win, 70);

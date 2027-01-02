@@ -17,11 +17,12 @@
 import { _electron as electron } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:net';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, terminalText, quickInput, pickQuick, runCommand, check, part, screenshotFailure, tempRoot, shotsDir, closeActiveEditor, appFramework } from './lib.mjs';
+import { prepareWorkspace, openSolutionExplorer, openNuGetManager, waitForToast, toasts, goToLine, terminalText, quickInput, pickQuick, runCommand, check, part, screenshotFailure, tempRoot, shotsDir, closeActiveEditor, appFramework } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 import { spellKeys } from './keys.mjs';
+import { state } from './lib/watchdog.mjs';
 
 // The framework the apps target (frameworks.mjs: PW_TFM, else the SDK's own)
 const tfm = appFramework();
@@ -78,7 +79,7 @@ async function start(folder, { disable = [], profile: named } = {}) {
     const launchEditor = () => electron.launch({
         executablePath: exe,
         args: [
-            '--disable-gpu', '--no-sandbox', '--password-store=basic',
+            '--disable-gpu', '--no-sandbox', '--password-store=basic', ...(process.env.PW_LOG ? [`--log=${process.env.PW_LOG}`] : []),
             `--user-data-dir=${profile}`, `--extensions-dir=${extensions}`,
             ...disable.flatMap(id => ['--disable-extension', id]),
             ...(named ? ['--profile', named.name] : []),
@@ -101,9 +102,17 @@ async function start(folder, { disable = [], profile: named } = {}) {
     const app = await launchEditor();
     const win = await app.firstWindow();
     spellKeys(app, win);
+    // the watchdog's screenshot when the time budget runs out (lib's launch() sets it; this start is the check's own)
+    state.lastWindow = win;
     const close = app.close.bind(app);
     const shot = join(shotsDir, `pw-codium-last-${launches}.png`);
-    app.close = async () => { if (process.env.PW_SHOTS) await win.screenshot({ path: shot }).catch(() => {}); return close(); };
+    app.close = async () => {
+        if (process.env.PW_SHOTS) await win.screenshot({ path: shot }).catch(() => {});
+        const closed = await close();
+        // PW_LOG: the window's logs (VSCodium's and every extension's) next to the screenshots, as lib's launch() keeps them
+        if (process.env.PW_LOG) { try { cpSync(join(profile, 'logs'), join(shotsDir, `codium-logs-${launches}`), { recursive: true }); } catch { /* none */ } }
+        return closed;
+    };
     await win.waitForLoadState('domcontentloaded');
     return { app, win };
 }
@@ -144,6 +153,22 @@ async function inWindow(name, folder, options, fn) {
         const { app, win } = await start(folder, options);
         try { await fn(win); } catch (e) { await screenshotFailure(win); diagnose(); throw e; } finally { await app.close(); }
     });
+}
+
+/** After F5 did not start the app: what the window shows (a dialog, the notifications, the terminal, the Debug Console, the debug
+ *  toolbar) and the logs of the window (diagnose) */
+async function f5Diagnostics(win, shotName) {
+    await win.screenshot({ path: join(shotsDir, shotName) }).catch(() => {});
+    const texts = async selector => (await win.locator(selector).allInnerTexts().catch(() => [])).map(t => t.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    console.log(`      dialog: ${JSON.stringify(await texts('.monaco-dialog-box'))}`);
+    console.log(`      notifications: ${JSON.stringify(await toasts(win).catch(() => []))}`);
+    console.log(`      debug toolbar: ${await win.locator('.debug-toolbar').isVisible().catch(() => false)}; call stack: ${JSON.stringify((await texts('.debug-call-stack .monaco-list-row')).slice(0, 8))}`);
+    console.log(`      terminal tabs: ${JSON.stringify(await texts('.terminal-tabs-entry, .single-terminal-tab'))}`);
+    console.log(`      terminal:\n${(await terminalText(win)).split('\n').filter(line => line.trim()).slice(-40).map(line => `        ${line}`).join('\n')}`);
+    await runCommand(win, 'Debug: Focus on Debug Console View').catch(() => {});
+    await win.waitForTimeout(500);
+    console.log(`      debug console: ${JSON.stringify((await texts('.repl .monaco-list-row')).slice(-30))}`);
+    diagnose();
 }
 
 /** A part inside a window's part, with a screenshot of that window when it fails */
@@ -309,12 +334,7 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
         check('after the build: CS0168 and CS8602', JSON.stringify(listed) === '["CS0168","CS8602"]', JSON.stringify(listed));
         await el.locator('tbody tr.row', { hasText: 'CS0168' }).dblclick();
         await win.locator('.tab.active', { hasText: 'Order.cs' }).waitFor({ timeout: 15000 });
-        await win.waitForTimeout(3000);
-        await win.keyboard.press('Control+g');
-        await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
-        await win.keyboard.type('15');
-        await win.keyboard.press('Enter');
-        await win.waitForTimeout(500);
+        if (!await goToLine(win, 15)) throw new Error('Go to Line did not reach line 15 of Order.cs');
         // Delete Line by its name: its key differs between editors (Positron adds RStudio's keys)
         await runCommand(win, 'Delete Line');
         listed = await waitFor(['CS8602']);
@@ -338,25 +358,24 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
         await win.keyboard.type('Index.cshtml.cs');
         await pickQuick(win, /^Index\.cshtml\.cs/);
         await win.locator('.tab.active', { hasText: 'Index.cshtml.cs' }).waitFor({ timeout: 15000 });
-        await win.waitForTimeout(1000);
-        await win.keyboard.press('Control+g');
-        await win.keyboard.type('11');
-        await win.keyboard.press('Enter');
+        if (!await goToLine(win, 11)) throw new Error('Go to Line did not reach line 11 of Index.cshtml.cs');
         await win.keyboard.press('F9');
         await checkEventually('a breakpoint is set', () => win.locator('.codicon-debug-breakpoint').count(), n => n > 0);
 
-        await win.keyboard.press('F5');
+        // By the command, not the F5 key: on the Windows runner the key once did nothing at all (no build, no session, no dialog; the
+        // editor had the focus, run 53303742597). What is checked here is our Startup entry under netcoredbg, not VSCodium's keys
+        await runCommand(win, 'Debug: Start Debugging');
         const toolbar = win.locator('.debug-toolbar');
         // The build (preLaunchTask) and the start under the debugger. The launch profile http says appPort (a free one, see above); without
         // it ASP.NET Core takes :5000. Asked for a static file, which does not reach the breakpoint.
         const probe = port => fetch(`http://localhost:${port}/favicon.ico`, { signal: AbortSignal.timeout(2000) }).then(() => port, () => undefined);
+        // A deadline, not a count of rounds (a round is a second plus two probes of up to 2 s each). The start takes 7 to 15 s on the
+        // runners; 90 s leave the time to say why within the check's budget (Windows CI run 53180295297: nothing answered in 150 s)
         let port;
-        for (let i = 0; i < 180 && !port; i++) { await win.waitForTimeout(1000); port = await probe(appPort) ?? await probe(5000); }
+        const deadline = Date.now() + 90000;
+        while (!port && Date.now() < deadline) { port = await probe(appPort) ?? await probe(5000); if (!port) await win.waitForTimeout(1000); }
         const started = !!port && await toolbar.isVisible();
-        if (!started) {
-            await win.screenshot({ path: join(shotsDir, 'pw-fail-codium-f5-start.png') }).catch(() => {});
-            console.log(`terminal:\n${await terminalText(win)}`);
-        }
+        if (!started) await f5Diagnostics(win, 'pw-fail-codium-f5-start.png');
         check('F5 starts Shop.Web under netcoredbg (the debug toolbar shows, the app answers)', started, `port ${port}`);
         // Known bug (found by this check, 2026-12-13, not fixed here): the configuration names the launch profile with `launchSettingsProfile`, which only
         // Microsoft's debugger (vsdbg) reads; netcoredbg ignores it, so the profile's applicationUrl, environmentVariables
@@ -376,7 +395,7 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
         check('netcoredbg stops at the breakpoint in Index.cshtml.cs when the page is asked for', atBreakpoint, `stopped ${stopped}, tab ${tab}${atBreakpoint ? '' : `\n${await elsewhere()}`}`);
         await win.waitForTimeout(2000); // deliberate: the request must NOT be answered while stopped; an answer would come within this
         check('the request waits at the breakpoint', !answered);
-        await win.keyboard.press('F5');
+        await runCommand(win, 'Debug: Continue');
         check('after Continue the page answers 200', await request === 200, String(await request));
         await win.keyboard.press('Shift+F5');
         let gone = false;

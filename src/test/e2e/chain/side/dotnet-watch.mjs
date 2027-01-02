@@ -16,13 +16,14 @@
 //   without a startup project a pick of the startable projects
 // - a .NET Framework project (fixture net-framework, net48, in a VS Code of its own): the message that dotnet watch cannot hot reload it
 // CHAIN_DOTNET_ROOT (as chapter 7): Microsoft's SDK first for VS Code and its terminals (dotnet watch of a source-built SDK 11 crashes a
-// net10 app, #132).
+// net10 app, #132). Without it on a source-built SDK 11, the steps that run Shop.Web under dotnet watch are XFAIL #132 (WATCH_SOURCE_BUILT).
 import { execFileSync, spawn } from 'node:child_process';
+import { killTree } from '../runner/processes.mjs';
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { collapseAll, json, recorded } from '../steps-lib.mjs';
-import { browserEnv, browserStandIn, chainSdk, freePort, openedUrls, portFree, runOutside, startupText } from '../helpers/p8.mjs';
+import { browserEnv, browserStandIn, chainSdk, freePort, openedUrls, portFree, runOutside, startupText, WATCH_SOURCE_BUILT } from '../helpers/p8.mjs';
 
 const windows = process.platform === 'win32';
 const sdk = chainSdk();
@@ -77,7 +78,7 @@ function processes(folder) {
 const watchProcesses = folder => processes(folder).filter(p => /\bwatch\b/.test(p.cmd) && /--non-interactive/.test(p.cmd) && !/^\/bin\/sh -c /.test(p.cmd));
 const killAll = folder => {
     for (const p of processes(folder)) {
-        try { if (windows) execFileSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ }
+        try { if (windows) killTree(p.pid); else process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ }
     }
 };
 /** Runs a program for up to `seconds`; its exit code (or "still running") and all its output (a diagnostic) */
@@ -87,7 +88,7 @@ const runFor = (command, args, cwd, seconds) => new Promise(resolve => {
     child.stdout.on('data', data => { output += data; });
     child.stderr.on('data', data => { output += data; });
     const timer = setTimeout(() => {
-        try { if (windows) execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(-child.pid, 'SIGKILL'); } catch { /* gone */ }
+        try { if (windows) killTree(child.pid); else process.kill(-child.pid, 'SIGKILL'); } catch { /* gone */ }
         resolve({ code: `still running after ${seconds} s`, output });
     }, seconds * 1000);
     child.on('error', error => { clearTimeout(timer); resolve({ code: String(error), output }); });
@@ -229,7 +230,7 @@ public class IndexModel : PageModel
             expect: recorded(['port-is-free-before-the-run', 'the-startup-project-is-shop-web']),
         },
         {
-            id: 'S-dotnet-watch.2', title: 'Debug > Start with dotnet watch (Hot Reload): the watch process with its command line, the terminal with the flame, the page', budget: 420,
+            id: 'S-dotnet-watch.2', title: 'Debug > Start with dotnet watch (Hot Reload): the watch process with its command line, the terminal with the flame, the page', budget: 420, knownIssue: WATCH_SOURCE_BUILT,
             tour: {
                 do: 'Right-click **Shop.Web** > **Debug** > **Start with dotnet watch (Hot Reload)**.',
                 expect: 'A terminal "Shop.Web (watch)" with the flame icon runs `dotnet watch run --project ...Shop.Web.csproj --launch-profile http --non-interactive --configuration Debug --framework ...`; the page shows Razor one and Code one.',
@@ -255,7 +256,7 @@ public class IndexModel : PageModel
             expect: recorded(['a-dotnet-watch-process-runs', 'its-command-line-is-dotnet-watch', 'a-terminal-shop-web-watch-with', 'the-app-answers-on-the-profile', 'the-page-shows-razor-one-and']),
         },
         {
-            id: 'S-dotnet-watch.3', title: "The profile's launchBrowser opened the browser on its URL (Linux: the stand-in xdg-open)", budget: 60, only: ['linux'],
+            id: 'S-dotnet-watch.3', title: "The profile's launchBrowser opened the browser on its URL (Linux: the stand-in xdg-open)", budget: 60, only: ['linux'], knownIssue: WATCH_SOURCE_BUILT,
             tour: { do: '(the stand-in browser\'s log)', expect: 'It was asked to open the http profile\'s URL.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 const t = await tools(ctx);
@@ -264,7 +265,7 @@ public class IndexModel : PageModel
             expect: recorded(['the-browser-was-opened-on-launchbrowser']),
         },
         {
-            id: 'S-dotnet-watch.4', title: 'A Razor edit and a C# edit saved: applied while it runs, the same process', budget: 240,
+            id: 'S-dotnet-watch.4', title: 'A Razor edit and a C# edit saved: applied while it runs, the same process', budget: 240, knownIssue: WATCH_SOURCE_BUILT,
             tour: { do: 'Change "Razor one" to "Razor two" in Index.cshtml, then "Code one" to "Code two" in Index.cshtml.cs, saving each.', expect: 'The terminal says each was applied; the page shows both; the same process serves it.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 const t = await tools(ctx);
@@ -284,7 +285,7 @@ public class IndexModel : PageModel
             expect: recorded(['a-razor-edit-the-page-shows', 'the-terminal-says-the-edit-was', 'a-c-edit-the-page-shows', 'the-terminal-says-the-edit-was-2', 'the-same-process-serves-the-page']),
         },
         {
-            id: 'S-dotnet-watch.5', title: 'A rude edit (a parameter type changed) restarts the app; the same dotnet watch runs on', budget: 300,
+            id: 'S-dotnet-watch.5', title: 'A rude edit (a parameter type changed) restarts the app; the same dotnet watch runs on', budget: 300, knownIssue: WATCH_SOURCE_BUILT,
             tour: { do: 'Change `Greeting(int n)` to `Greeting(long n)` and save.', expect: 'A new process serves the page with the edits; the same dotnet watch.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 const t = await tools(ctx);
@@ -302,7 +303,7 @@ public class IndexModel : PageModel
             expect: recorded(['a-new-process-serves-the-page', 'the-same-dotnet-watch-runs-on', '114-started-again-the-app-answers']),
         },
         {
-            id: 'S-dotnet-watch.6', title: 'Keys reach dotnet watch in its terminal: typed text changes nothing, Ctrl+R restarts the app', budget: 240,
+            id: 'S-dotnet-watch.6', title: 'Keys reach dotnet watch in its terminal: typed text changes nothing, Ctrl+R restarts the app', budget: 240, knownIssue: WATCH_SOURCE_BUILT,
             tour: { do: 'Click into the terminal; type `abc`, **Backspace**, **Enter**; press **Ctrl+R**.', expect: 'The same app answers after the typing; Ctrl+R starts a new process; dotnet watch runs on.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 const t = await tools(ctx);
@@ -327,7 +328,7 @@ public class IndexModel : PageModel
             expect: recorded(['typed-text-backspace-and-enter-the', 'ctrl-r-restarts-the-app', 'dotnet-watch-runs-on', '114-started-again-the-app-answers']),
         },
         {
-            id: 'S-dotnet-watch.7', title: 'Started again: the previous dotnet watch ends, a new app, one terminal', budget: 300,
+            id: 'S-dotnet-watch.7', title: 'Started again: the previous dotnet watch ends, a new app, one terminal', budget: 300, knownIssue: WATCH_SOURCE_BUILT,
             tour: { do: 'Right-click **Shop.Web** > **Debug** > **Start with dotnet watch (Hot Reload)** again.', expect: 'A new dotnet watch and app; one terminal "Shop.Web (watch)".', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 const t = await tools(ctx);
@@ -345,7 +346,7 @@ public class IndexModel : PageModel
             expect: recorded(['a-new-dotnet-watch-process', 'the-previous-dotnet-watch-has-ended', 'a-new-app-serves-the-page', 'one-terminal-shop-web-watch']),
         },
         {
-            id: 'S-dotnet-watch.8', title: 'Release in the configuration dropdown: dotnet watch runs the Release build', budget: 420,
+            id: 'S-dotnet-watch.8', title: 'Release in the configuration dropdown: dotnet watch runs the Release build', budget: 420, knownIssue: WATCH_SOURCE_BUILT,
             tour: { do: 'Pick **Release** in the Solution Explorer\'s configuration dropdown; start with dotnet watch again; then **Debug** again.', expect: '`--configuration Release` and `-property:EnableHotReloadInRuntimeConfigDevFile=true` (#72); the app from bin/Release.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 const t = await tools(ctx);
@@ -386,7 +387,7 @@ public class IndexModel : PageModel
             expect: recorded(['dotnet-watch-runs-with-configuration-release', 'and-with-property-enablehotreloadinruntimeconfigdevfile-true', 'the-app-answers-a-new-process', 'the-app-is-the-release-build']),
         },
         {
-            id: 'S-dotnet-watch.9', title: 'Closing the terminal ends dotnet watch and the app, the port is free', budget: 300,
+            id: 'S-dotnet-watch.9', title: 'Closing the terminal ends dotnet watch and the app, the port is free', budget: 300, knownIssue: WATCH_SOURCE_BUILT,
             tour: { do: 'Run **Terminal: Kill the Active Terminal Instance** on "Shop.Web (watch)".', expect: 'No "(watch)" terminal, no dotnet watch or Shop.Web process of this copy; the port is free.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 const t = await tools(ctx);
@@ -406,7 +407,7 @@ public class IndexModel : PageModel
             expect: recorded(['dotnet-watch-and-the-app-run', 'no-watch-terminal-is-left', 'no-dotnet-watch-or-shop-web', 'port-is-free-again']),
         },
         {
-            id: 'S-dotnet-watch.10', title: 'Ctrl+C in the terminal ends dotnet watch and the app and closes the terminal, without a failure message (#66, #152)', budget: 300,
+            id: 'S-dotnet-watch.10', title: 'Ctrl+C in the terminal ends dotnet watch and the app and closes the terminal, without a failure message (#66, #152)', budget: 300, knownIssue: WATCH_SOURCE_BUILT,
             tour: { do: 'Start with dotnet watch; press **Ctrl+C** in its terminal.', expect: 'The terminal closes without "dotnet watch exited with code" or a crash notification; nothing is left; the port is free.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 const t = await tools(ctx);
@@ -471,7 +472,7 @@ public class IndexModel : PageModel
                 'no-notification-of-dotnet-watch-s', 'a-key-closes-it']),
         },
         {
-            id: 'S-dotnet-watch.12', title: "A file added to wwwroot: dotnet watch's crash is named, Start Again starts it again (#152)", budget: 600,
+            id: 'S-dotnet-watch.12', title: "A file added to wwwroot: dotnet watch's crash is named, Start Again starts it again (#152)", budget: 600, knownIssue: WATCH_SOURCE_BUILT,
             tour: {
                 do: 'Start with dotnet watch; change wwwroot/css/site.css, then add a new .css next to it; click **Start Again** in the notification.',
                 expect: 'When dotnet watch crashes on the added file (dotnet/sdk#55335) a notification names the cause with Start Again, which starts the same run again.',
@@ -542,7 +543,7 @@ public class IndexModel : PageModel
                 'closed-nothing-is-left-2', 'no-crash-notification-after-a-stop']),
         },
         {
-            id: 'S-dotnet-watch.13', title: '.NET: Start with dotnet watch (Hot Reload) from the palette runs the startup project', budget: 180,
+            id: 'S-dotnet-watch.13', title: '.NET: Start with dotnet watch (Hot Reload) from the palette runs the startup project', budget: 180, knownIssue: WATCH_SOURCE_BUILT,
             tour: { do: 'Run **.NET: Start with dotnet watch (Hot Reload)**; close its terminal.', expect: 'dotnet watch runs Shop.Web with --launch-profile http in "Shop.Web (watch)".', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 const t = await tools(ctx);
@@ -556,7 +557,7 @@ public class IndexModel : PageModel
             expect: recorded(['dotnet-watch-runs-shop-web-with', 'in-a-terminal-shop-web-watch', 'closed-nothing-is-left-3']),
         },
         {
-            id: 'S-dotnet-watch.14', title: 'From the palette with the https profile: the HTTPS development certificate is checked', budget: 180,
+            id: 'S-dotnet-watch.14', title: 'From the palette with the https profile: the HTTPS development certificate is checked', budget: 180, knownIssue: WATCH_SOURCE_BUILT,
             tour: { do: 'Make **https** the startup profile; run **.NET: Start with dotnet watch (Hot Reload)**.', expect: 'dotnet watch runs with --launch-profile https; the log says the certificate was checked (a missing or untrusted one brings Trust Certificate).', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 const t = await tools(ctx);
@@ -583,7 +584,7 @@ public class IndexModel : PageModel
             expect: recorded(['the-startup-project-is-shop-web-2', 'dotnet-watch-runs-with-launch-profile', 'the-https-certificate-is-checked-log', 'a-missing-or-untrusted-certificate-the', 'closed-nothing-is-left-4']),
         },
         {
-            id: 'S-dotnet-watch.15', title: 'From the palette without a startup project: a pick of the startable projects', budget: 180,
+            id: 'S-dotnet-watch.15', title: 'From the palette without a startup project: a pick of the startable projects', budget: 180, knownIssue: WATCH_SOURCE_BUILT,
             tour: { do: 'Empty launch.json\'s configurations; run **.NET: Start with dotnet watch (Hot Reload)**, pick **Shop.Web**.', expect: 'No startup project in the status bar; the pick lists Shop.Web and Shop.Worker, not Shop.Core; Shop.Web runs with its first profile.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 const t = await tools(ctx);

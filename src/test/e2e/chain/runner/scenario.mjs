@@ -6,9 +6,10 @@ import { pathToFileURL } from 'node:url';
 import { OVERLAYS } from './capture-rules.mjs';
 import { FIXTURE_NAMES, GENERIC_FIXTURE, fixtureProblems } from './fixtures.mjs';
 import { gateProblems, SYSTEMS } from './needs.mjs';
+import { cleanupProblems } from './resets.mjs';
 
 const CHAPTER_KEYS = new Set(['id', 'title', 'from', 'fixture', 'leaves', 'steps', 'launch', 'editors', 'only', 'needs']);
-const STEP_KEYS = new Set(['id', 'title', 'tour', 'budget', 'run', 'expect', 'capture', 'detour', 'only', 'needs', 'knownIssue']);
+const STEP_KEYS = new Set(['id', 'title', 'tour', 'budget', 'run', 'expect', 'capture', 'detour', 'cleanup', 'only', 'needs', 'knownIssue']);
 const TOUR_KEYS = new Set(['do', 'expect', 'doc']);
 // recorded: an assertion recorded from inside `run` (ctx.record), declared with steps-lib.mjs's recorded([...slugs])
 const EXPECT_KEYS = new Set(['id', 'check', 'recorded']);
@@ -16,7 +17,7 @@ const EXPECT_KEYS = new Set(['id', 'check', 'recorded']);
  * A chapter's `launch` (lib.mjs launch()'s options and the runner's own):
  *   csharp, microsoftOnly, monoDebug, userSettings, args, env, workspaceTrust   launch()'s
  *   ownHome      a HOME of the run's own (fixtures.mjs ownHomeEnv)
- *   locale       VS Code in another display language ('zh-cn')
+ *   locale       VS Code in another display language (a code of scripts/languages.js: 'zh-cn', 'de'...)
  *   install      extensions from the gallery, installed into the run's extensions folder
  *   vsix         the extension installed from a .vsix instead of the development copy: true (the build under test, packed once per
  *                run) or a path
@@ -113,12 +114,14 @@ export function validateScenario(parts) {
             if (step.expect !== undefined && !Array.isArray(step.expect)) errors.push(`${at}: expect must be a list`);
             if (!step.run && !(step.expect?.length)) errors.push(`${at}: has neither run nor expect`);
             if (step.detour !== undefined && typeof step.detour !== 'boolean') errors.push(`${at}: detour must be true or false`);
+            for (const e of cleanupProblems(chapter.steps, index)) errors.push(`${at}: ${e}`);
             for (const e of gateProblems(step)) errors.push(`${at}: ${e}`);
             if (step.knownIssue !== undefined) {
                 const k = step.knownIssue;
                 if (!Array.isArray(k?.on) || !k.on.length || k.on.some(system => !SYSTEMS.includes(system))) errors.push(`${at}: knownIssue.on must list systems of ${SYSTEMS.join(', ')}`);
                 if (!Number.isInteger(k?.issue) || k.issue <= 0) errors.push(`${at}: knownIssue.issue must be a GitHub issue number`);
                 if (typeof k?.why !== 'string' || !k.why) errors.push(`${at}: knownIssue.why must say what fails`);
+                if (k?.when !== undefined && typeof k.when !== 'function') errors.push(`${at}: knownIssue.when must be a function`);
             }
             if (step.tour !== undefined) {
                 for (const key of unknownKeys(step.tour, TOUR_KEYS)) errors.push(`${at}: tour: unknown key "${key}"`);

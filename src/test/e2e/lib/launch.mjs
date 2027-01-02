@@ -11,7 +11,7 @@ import { provideKeychain } from './home.mjs';
 import { checkIpcHandleLength } from './ipcHandle.mjs';
 import { CLEAN_MARKER, saveTemplate, templateReady } from './profileTemplate.mjs';
 import { mac, spellKeys } from '../keys.mjs';
-import { startWatchdog, state } from './watchdog.mjs';
+import { onBudget, startWatchdog, state } from './watchdog.mjs';
 
 let launches = 0;
 
@@ -213,6 +213,11 @@ export async function launch({ work, folder }, { csharp = false, microsoftOnly =
             }
             return closed;
         };
+        // PW_LOG and the time budget used up: the logs too (the budget ends the check without closing the window; Windows CI run
+        // 53201315968 lost the logs of the window whose F5 failed)
+        if (process.env.PW_LOG) {
+            onBudget(() => { try { cpSync(join(work, 'profile', 'logs'), join(shotsDir, `logs-${launch}`), { recursive: true }); } catch { /* none yet */ } });
+        }
     }
     // macOS: a close that does not end within a minute (run 51542920486: project-menus, resharper and solution-filter-paths, a build task
     // still running; VS Code did not quit for 5 minutes) ends VS Code's process, with a note

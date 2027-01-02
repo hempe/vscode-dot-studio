@@ -1,4 +1,6 @@
-vi.mock('vscode', () => ({}));
+/** Translations vscode.l10n.t hands back in a test (English when empty) */
+const { mockTranslations } = vi.hoisted(() => ({ mockTranslations: new Map<string, string>() }));
+vi.mock('vscode', () => ({ l10n: { t: (message: string) => mockTranslations.get(message) ?? message } }));
 
 import { describe, expect, it, vi } from "vitest";
 
@@ -18,6 +20,19 @@ describe('dependency nodes', () => {
         expect(categories.map(category => `${category.name}:${category.hasChildren}`)).toEqual(['Analyzers:true', 'Frameworks:true', 'Packages:true', 'Projects:true', 'Assemblies:false']);
         expect(categories.map(category => category.contextValue)).toEqual(['analyzers', 'frameworks', 'packages', 'projects', 'assemblies']);
         expect(dependencyCategories(project, [], []).filter(category => category.hasChildren).map(category => category.name)).toEqual(['Analyzers']);
+    });
+
+    it('names the categories in VS Code\'s language, as Visual Studio does; their kind stays in contextValue', () => {
+        for (const [english, german] of [['Analyzers', 'Analysetools'], ['Packages', 'Pakete'], ['Projects', 'Projekte'], ['Assemblies', 'Assemblys']]) {
+            mockTranslations.set(english, german);
+        }
+        try {
+            const categories = dependencyCategories(project, dependencies, []);
+            expect(categories.map(category => category.name)).toEqual(['Analysetools', 'Frameworks', 'Pakete', 'Projekte', 'Assemblys']);
+            expect(categories.map(category => category.contextValue)).toEqual(['analyzers', 'frameworks', 'packages', 'projects', 'assemblies']);
+        } finally {
+            mockTranslations.clear();
+        }
     });
 
     it('lists the packages of the packages category with their version labels', () => {

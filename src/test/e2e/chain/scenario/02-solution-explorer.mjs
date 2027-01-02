@@ -36,7 +36,8 @@ async function newProjectWizard(ctx, seconds = 120) {
     }, seconds);
     return found;
 }
-const activeTab = ctx => ctx.win.locator('.tabs-container .tab.active .label-name').first().textContent().then(t => t.trim(), () => '');
+// (1 s: with no editor open the read waited the default 30 s, so a 20 s ctx.waitFor on it took 30: 2.19, 2026-12-29)
+const activeTab = ctx => ctx.win.locator('.tabs-container .tab.active .label-name').first().textContent({ timeout: 1000 }).then(t => t.trim(), () => '');
 const slnx = ctx => readFileSync(ctx.at('Contoso.slnx'), 'utf8');
 /** The modal dialog (window.dialogStyle custom) once it shows */
 const dialog = ctx => ctx.win.locator('.monaco-dialog-box');
@@ -385,7 +386,7 @@ export default {
             },
             run: async ctx => {
                 await fresh(ctx);
-                writeFiles(ctx, SYNC_FILES);
+                await writeFiles(ctx, SYNC_FILES);
                 // Shop.Core.csproj written again (the same text): the C# server reloads the project and takes the new files in. On Windows it
                 // never noticed the two new files by itself (CI 51688738663: Shipment.cs stayed a miscellaneous file of the server's
                 // FileBasedProgramsProjectSystem for 4 minutes, Shop.Core was not reloaded, so neither IDE0130 nor its fix came); a change of
@@ -457,7 +458,7 @@ export default {
             },
         },
         {
-            id: '2.14', title: 'Clean-up: the files of the Sync Namespaces scene are gone again', budget: 60,
+            id: '2.14', title: 'Clean-up: the files of the Sync Namespaces scene are gone again', budget: 60, cleanup: '2.12',
             tour: { do: '(the sample as it was: the three files deleted, the C# files the sync changed put back)', expect: 'Neither file nor the .editorconfig is left; the C# files are as in the sample.' },
             run: async ctx => {
                 await fresh(ctx);
@@ -550,7 +551,7 @@ export default {
             },
         },
         {
-            id: '2.17', title: 'Clean-up: Shop.Core as in the sample again', budget: 60,
+            id: '2.17', title: 'Clean-up: Shop.Core as in the sample again', budget: 60, cleanup: '2.15',
             tour: { do: '(the sample as it was: Legacy deleted, Shop.Core.csproj put back)', expect: 'Shop.Core.csproj is as in the sample.' },
             run: async ctx => {
                 await fresh(ctx);
@@ -593,7 +594,7 @@ export default {
             id: '2.19', title: 'Drag a file onto a folder (Update Namespace) and a project onto a solution folder', budget: 180,
             tour: {
                 do: 'Drag **Coupon.cs** onto **Pricing**, answer **Update Namespace**; drag **Shop.Generators** onto **tools**.',
-                expect: 'Coupon.cs moves into Pricing with `namespace Shop.Core.Pricing;` and opens; Shop.Generators moves into tools, which opens with it selected.',
+                expect: 'Coupon.cs moves into Pricing with `namespace Shop.Core.Pricing;`, Pricing opens with it selected; Shop.Generators moves into tools, which opens with it selected.',
                 doc: 'docs/solution-explorer.md#drag-and-drop',
             },
             run: async ctx => {
@@ -605,7 +606,10 @@ export default {
                 await ctx.hold(2);
                 await dialog(ctx).getByRole('button', { name: 'Update Namespace', exact: true }).click();
                 await ctx.file('src/Shop.Core/Pricing/Coupon.cs', /^namespace Shop\.Core\.Pricing;$/m, 60);
-                await ctx.waitFor(async () => await activeTab(ctx) === 'Coupon.cs', 20, 200);
+                // Pricing open with Coupon.cs selected (docs: the node it went into is open, the moved nodes selected once the project is
+                // evaluated again). Not "Coupon.cs opens in an editor": nothing promises that, and that wait ran its 20 s each run (2026-12-30)
+                ctx.state.movedSelected = await ctx.waitFor(async () => await isOpen(ctx, tree, 'Pricing')
+                    && await row('Coupon.cs').getAttribute('aria-selected', { timeout: 1000 }).catch(() => null) === 'true', 20, 200);
                 await ctx.hold(1);
                 await ctx.L.dragRow(ctx.win, row('Shop.Generators'), row('tools'), { hold: 1500, settleMs: 0 });
                 await ctx.file('Contoso.slnx', /<Folder Name="\/tools\/">\s*<Project Path="src\/Shop\.Generators\/Shop\.Generators\.csproj"/, 30);
@@ -615,6 +619,7 @@ export default {
                 await ctx.hold(1);
             },
             expect: [
+                { id: '2.19/moved-file-selected', check: async ctx => ({ ok: !!ctx.state.movedSelected, detail: `Pricing open with Coupon.cs selected: ${!!ctx.state.movedSelected}` }) },
                 { id: '2.19/namespace-question', check: async ctx => ({ ok: /Update namespace in 'Coupon\.cs'\?/.test(ctx.state.question ?? '') && /Shop\.Core\.Pricing/.test(ctx.state.question), detail: ctx.state.question }) },
                 {
                     id: '2.19/file-moved-and-updated',
@@ -639,7 +644,7 @@ export default {
             },
         },
         {
-            id: '2.20', title: 'Clean-up: the solution and Shop.Core as in the sample again', budget: 60,
+            id: '2.20', title: 'Clean-up: the solution and Shop.Core as in the sample again', budget: 60, cleanup: '2.18',
             tour: { do: '(the sample as it was: Contoso.slnx put back, Coupon.cs deleted)', expect: 'Shop.Generators is in src again; no Coupon.cs.' },
             run: async ctx => {
                 await fresh(ctx);

@@ -1,0 +1,16 @@
+2027-01-01T15:52:17.0443894Z C# extension: ms-dotnettools.csharp-11.10.7-linux-x64
+2027-01-01T15:52:21.9328248Z       openSolutionExplorer: a hover beside the tree is left alone: "Testing" at 0,0
+2027-01-01T15:52:21.9464481Z PASS  the Solution Explorer opens the projects as "Contoso (not saved)"
+2027-01-01T15:52:39.4804212Z PASS  Ctrl+F5 builds and runs its startup project
+2027-01-01T15:52:40.0448926Z C# extension: ms-dotnettools.csharp-11.10.7-linux-x64, muhammad-sammy.csharp-11.10.5-ga83ff0cc93
+2027-01-01T15:52:44.1841338Z PASS  the Solution Explorer says there is no solution
+2027-01-01T15:52:44.2065633Z PASS  and offers Create New Project... and Open Solution...
+2027-01-01T15:52:46.6316935Z ##[endgroup]
+2027-01-01T15:52:46.6318104Z RESULT check-first-run.mjs passed 2 min
+2027-01-01T15:52:46.6543046Z ##[group]check-offline-feeds.mjs
+2027-01-01T15:52:46.8359084Z HOME /tmp/shinobi-pw-home-8946-y7KxKV, NUGET_PACKAGES /var/tmp/shinobi-test-nuget/packages (the check's own, not the user's)
+2027-01-01T15:52:47.2791036Z HOME /tmp/shinobi-pw-nEVAVd/home, NUGET_PACKAGES /tmp/shinobi-pw-nEVAVd/home/.nuget/packages (isolateHome: the run's own)
+2027-01-01T15:58:40.0000000Z SKIP  EF6 against SQL Server: no SQL Server here
+2027-01-01T15:58:48.0336061Z RESULT check-ef6-servers.mjs passed 0 min
+2027-01-01T15:59:10.0000000Z PASS  the feed answers
+2027-01-01T15:59:48.0336061Z RESULT check-offline-feeds.mjs failed 1 min

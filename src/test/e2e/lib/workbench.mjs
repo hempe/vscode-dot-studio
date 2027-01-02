@@ -110,29 +110,62 @@ export async function openQuickInput(win, key = 'Control+Shift+p') {
  * webview that finished loading took the focus: Linux CI 51841314562, 3.51, right after 3.50 opened the Configuration Manager; the row
  * was there, then its click waited 30 s for it), the palette is opened again, up to `attempts` times.
  */
+/**
+ * Puts text into the open quick input's own box, in one input event, after its prefix ('>' of the palette): never into what has the
+ * keyboard. Typed at the keyboard, a quick input that closed meanwhile (a webview took the focus) left the text in the editor (Windows
+ * CI 53151807555, check-file-based-app: "View: Focus Active Editor Group" in hello.cs, which then did not build). Whether it went in.
+ */
+export async function typeIntoQuickInput(win, text) {
+    const input = win.locator('.quick-input-widget .quick-input-box input').first();
+    return input.inputValue({ timeout: 1000 })
+        .then(value => input.fill(`${value.startsWith('>') ? '>' : ''}${text}`, { timeout: 3000 }))
+        .then(() => true, () => false);
+}
+
 export async function runCommand(win, title, attempts = 3) {
     const widget = win.locator('.quick-input-widget');
     const open = () => widget.isVisible().catch(() => false);
-    const focused = win.locator('.quick-input-list .monaco-list-row.focused .label-name').first();
-    const label = new RegExp(`^\\s*${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`);
+    const focusedRow = win.locator('.quick-input-list .monaco-list-row.focused').first();
+    // A row's titles: its label, and in a VS Code in another language the English original below it (the meta label's aria-label). The
+    // English title alone never matched there: each call waited out both loops (S-chinese, S-german...: 50 ms x 522 in a run, 2026-12-30)
+    // and then pressed Enter on the first row, which the English words had matched ("Alle Editoren in der Gruppe schließen" for
+    // "View: Close All Editors")
+    const titles = row => row.evaluate(e => [
+        e.querySelector('.label-name')?.textContent ?? '',
+        e.querySelector('.quick-input-list-label-meta .monaco-icon-label')?.getAttribute('aria-label') ?? '',
+    ].map(t => t.trim()), undefined, { timeout: 500 }).catch(() => []);
+    const isTitle = async row => (await titles(row)).includes(title);
+    const matchingRow = async () => {
+        const rows = win.locator('.quick-input-list .monaco-list-row');
+        for (let i = 0, n = await rows.count().catch(() => 0); i < n; i++) if (await isTitle(rows.nth(i))) return rows.nth(i);
+        return undefined;
+    };
     for (let attempt = 1; ; attempt++) {
         await openQuickInput(win, 'Control+Shift+p');
         // The mouse off the palette: resting on a row, it shows that row's hover, which covers the row below and takes the click
         await win.mouse.move(1, 1);
-        await win.keyboard.type(title);
-        await win.waitForTimeout(900);
+        // one input event, not a key per character (the palette filtered again on each, which was slow to watch on long titles), into the
+        // palette's own box (typeIntoQuickInput)
+        if (!await typeIntoQuickInput(win, title) || !await open()) {
+            if (attempt >= attempts) throw new Error(`the command palette closed before "${title}" was typed (${attempts} tries)`);
+            console.log(`      runCommand "${title}": the palette closed before the title was typed; once more`);
+            if (await open()) await win.keyboard.press('Escape');
+            continue;
+        }
+        // the list filters to the title: until its row is the focused one, at most 900 ms (the fixed 900 ms took 20-30 s of a lane)
+        for (let i = 0; i < 18 && !await isTitle(focusedRow); i++) await win.waitForTimeout(50);
         // Enter runs the focused row: wait until that is the command of this title (Microsoft's VS Code had "Debug: Select and Start Debugging"
         // focused for "Debug: Start Debugging" and opened its picker instead); a title that is no row's whole label keeps the first row
         let ran = false;
-        for (let i = 0; i < 8 && await open() && (await focused.textContent({ timeout: 500 }).catch(() => ''))?.trim() !== title; i++) {
-            const row = win.locator('.quick-input-list .monaco-list-row').filter({ has: win.locator('.label-name', { hasText: label }) }).first();
-            if (await row.count()) { ran = await row.click({ timeout: 3000 }).then(() => true, () => false); break; }
+        for (let i = 0; i < 8 && await open() && !await isTitle(focusedRow); i++) {
+            const row = await matchingRow();
+            if (row) { ran = await row.click({ timeout: 3000 }).then(() => true, () => false); break; }
             await win.waitForTimeout(250);
         }
         if (ran) return;
-        if (await open() && (await focused.textContent({ timeout: 500 }).catch(() => ''))?.trim() === title) { await win.keyboard.press('Enter'); return; }
+        if (await open() && await isTitle(focusedRow)) { await win.keyboard.press('Enter'); return; }
         // the first row for a title that is no row's whole label (as before), unless the palette is gone or its row could not be clicked
-        if (await open() && await win.locator('.quick-input-list .monaco-list-row').filter({ has: win.locator('.label-name', { hasText: label }) }).count() === 0) {
+        if (await open() && !await matchingRow()) {
             await win.keyboard.press('Enter');
             return;
         }
@@ -163,7 +196,7 @@ export async function openFileByName(win, name, attempts = 3) {
         await win.keyboard.press('Control+p');
         if (!await widget.waitFor({ state: 'visible', timeout: 8000 }).then(() => true, () => false)) continue;
         await win.mouse.move(1, 1);
-        await win.keyboard.type(name);
+        if (!await typeIntoQuickInput(win, name)) continue;
         await until(async () => (await widget.locator('.quick-input-list .monaco-list-row .label-name').allTextContents()).some(label => label.trim() === name), 10);
         await win.keyboard.press('Enter');
         if (await until(active, 15)) return true;
@@ -171,19 +204,38 @@ export async function openFileByName(win, name, attempts = 3) {
     return false;
 }
 
-/** The open quick pick (also input boxes and the simple file dialog), or undefined after the wait */
-export async function quickInput(win, seconds = 15) {
+/**
+ * Go to Line (Ctrl+G) in the active editor; true when the cursor is at the line (the status bar's "Ln"). Waits for the input box before
+ * typing the number: typed before it opened, the digits go into the file (and F5, which saves before it builds, builds the broken file)
+ */
+export async function goToLine(win, line, seconds = 10) {
     const widget = win.locator('.quick-input-widget');
-    for (let i = 0; i < seconds * 4; i++) {
-        if (await widget.isVisible().catch(() => false)) return widget;
-        await win.waitForTimeout(250);
+    // the status bar's "Ln 11, Col 1" (the cursor's line) once the editor went there
+    const there = win.locator('.statusbar-item', { hasText: new RegExp(`^\\s*Ln ${line},`) });
+    for (let attempt = 0; attempt < 2; attempt++) {
+        await win.keyboard.press('Control+g');
+        if (!await widget.waitFor({ state: 'visible', timeout: seconds * 1000 }).then(() => true, () => false)) continue;
+        await win.keyboard.type(String(line));
+        await win.keyboard.press('Enter');
+        if (await there.first().waitFor({ state: 'visible', timeout: seconds * 1000 }).then(() => true, () => false)) return true;
     }
-    return undefined;
+    return false;
 }
 
-/** The rows the open quick pick shows (label with description) */
-export async function quickItems(win) {
-    const widget = await quickInput(win);
+/** The open quick pick (also input boxes and the simple file dialog), or undefined after the wait (`seconds` 0: looked at once) */
+export async function quickInput(win, seconds = 15) {
+    const widget = win.locator('.quick-input-widget');
+    for (let i = 0; ; i++) {
+        if (await widget.isVisible().catch(() => false)) return widget;
+        if (i >= seconds * 4) return undefined;
+        await win.waitForTimeout(250);
+    }
+}
+
+/** The rows the open quick pick shows (label with description), [] when none opens within `seconds`. Whether a pick is open NOW (a
+ *  "nothing asks" check, a failure's detail): `seconds` 0; the default 15 s wait made each such check 15 s long (S-find: 160 s a run) */
+export async function quickItems(win, seconds = 15) {
+    const widget = await quickInput(win, seconds);
     if (!widget) return [];
     await win.waitForTimeout(300);
     // label, description and detail with spaces between them
@@ -191,26 +243,30 @@ export async function quickItems(win) {
         .map(selector => row.querySelector(selector)?.textContent?.trim() ?? '').filter(Boolean).join(' ') || row.textContent.trim()));
 }
 
-/** Picks the quick pick row whose text ("label description detail", as quickItems gives it) matches, waiting for it; clicked.
- *  A click that does not land within 5 s (the list re-rendered, a hover over the row) is tried again with the rows as they are then; a
- *  quick pick that closed meanwhile (a webview took the focus: Linux CI 51841314562, S-microsoft-csharp.4 waited 30 s on a hidden row)
- *  throws at once */
+/** Picks the quick pick row whose text ("label description detail", as quickItems gives it) matches, waiting for it, at most `seconds` in
+ *  all; clicked. A click that does not land within 5 s (the list re-rendered, a hover over the row) is tried again with the rows as they
+ *  are then. A quick pick that closed meanwhile (a webview took the focus: Linux CI 51841314562, S-microsoft-csharp.4 waited 30 s on a
+ *  hidden row) and does not open again within 2 s (the next pick of a command replacing this one) throws, so the caller can open it again:
+ *  the rows were read with quickItems' own wait of 15 s for a pick to open, each turn, and S-editorconfig.1 sat 118 s on a Quick Open
+ *  closed by the Solution Explorer's start (Linux CI 53180295297) until its budget ran out, instead of quickOpen's next try */
 export async function pickQuick(win, pattern, seconds = 15) {
     const widget = await quickInput(win, seconds);
     if (!widget) throw new Error(`no quick pick to pick ${pattern}`);
-    for (let i = 0; i < seconds * 4; i++) {
-        const items = await quickItems(win);
+    const deadline = Date.now() + seconds * 1000;
+    let items = [];
+    for (;;) {
+        if (!await quickInput(win, 2)) throw new Error(`the quick pick closed before ${pattern} was picked`);
+        items = await quickItems(win, 0);
         const index = items.findIndex(item => pattern.test(item));
         if (index >= 0) {
             const clicked = await widget.locator('.quick-input-list .monaco-list-row').nth(index).click({ timeout: 5000 }).then(() => true, () => false);
             if (clicked) return;
-            if (!await widget.isVisible().catch(() => false)) throw new Error(`the quick pick closed before ${pattern} was picked`);
             await win.mouse.move(1, 1);
-            continue;
         }
-        await win.waitForTimeout(250);
+        if (Date.now() >= deadline) break;
+        if (index < 0) await win.waitForTimeout(250);
     }
-    throw new Error(`no quick pick row matches ${pattern}: ${JSON.stringify(await quickItems(win))}`);
+    throw new Error(`no quick pick row matches ${pattern}: ${JSON.stringify(items)}`);
 }
 
 /** Types into the open quick input (input box, file dialog) and presses Enter */
@@ -244,7 +300,8 @@ export async function waitForInputPrompt(win, pattern, seconds = 15) {
 /** Answers the simple open dialog (files.simpleDialog.enable) with a path; waits for the dialog first (its ".." row), or the path goes into
  *  the quick pick before it and the dialog then opens on its folder */
 export async function answerFileDialog(win, file, seconds = 15) {
-    for (let i = 0; i < seconds * 4 && !(await quickItems(win)).includes('..'); i++) await win.waitForTimeout(250);
+    // looked at once each turn (quickItems' default waits 15 s for a pick to open: the loop ran up to 15 s x 4 x seconds)
+    for (let i = 0; i < seconds * 4 && !(await quickItems(win, 0)).includes('..'); i++) await win.waitForTimeout(250);
     await answerInput(win, file);
 }
 
@@ -286,10 +343,17 @@ export async function waitForNotification(win, pattern, seconds = 60) {
     }
 }
 
-/** Closes every notification toast */
-export async function clearToasts(win) {
+/**
+ * Closes every notification toast: while one is there, its close button with a short click, up to `seconds`. A toast that goes away
+ * on its own between the look and the click costs that click's 1 s, not the 30 s action timeout (step 4.60 waited 30 s, 2026-12-30)
+ */
+export async function clearToasts(win, seconds = 5) {
     await win.keyboard.press('Escape');
-    for (const close of await win.locator('.notification-toast .codicon-notifications-clear, .notification-toast .codicon-close').all()) await close.click().catch(() => {});
+    const close = win.locator('.notification-toast .codicon-notifications-clear, .notification-toast .codicon-close').first();
+    const deadline = Date.now() + seconds * 1000;
+    while (Date.now() < deadline && await close.isVisible().catch(() => false)) {
+        await close.click({ timeout: 1000 }).catch(() => {});
+    }
 }
 
 /** The open modal dialog (window.dialogStyle custom): its message and a function to press one of its buttons */

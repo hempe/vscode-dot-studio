@@ -33,10 +33,15 @@ export const SERVER_STARTED = 1;
  */
 export const STARTING_MAX_MS = 15_000;
 
-/** What the wait shows: the server still loads the solution (its restore comes after that), or restores it */
-export type WaitPhase = 'loading' | 'restoring';
+/** What the wait shows: the server still loads the solution (its restore comes after that), restores it, or loads its projects again
+ *  (after the restore, or a project file just saved: design-time builds that write files in obj) */
+export type WaitPhase = 'loading' | 'restoring' | 'reloading';
 
 export type WaitResult = 'none' | 'waited' | 'cancelled' | 'deadline';
+
+/** How long a wait spent on each part (ms); `other`: the process queries and the grace time that found nothing */
+export type WaitSpent = Record<WaitPhase | 'other', number>;
+export const newWaitSpent = (): WaitSpent => ({ loading: 0, restoring: 0, reloading: 0, other: 0 });
 
 export interface RestoreWaitDeps {
     /** The language server's process, while it runs */
@@ -67,9 +72,24 @@ export interface RestoreWaitOptions {
     readonly settleQuietMs: number;
     /** ...but no longer than this after the restore (a server that keeps logging must not stop builds for long) */
     readonly settleMaxMs: number;
+    /**
+     * A reload without a restore: a project file just saved (the Properties tab, an edit) makes the server load that project again, a
+     * design-time build that writes files in obj the build writes too (Shop.Web's obj/.../rpswa.dswa.cache.json: "being used by another
+     * process", Windows run 51855735277). Visual Studio builds after its design-time builds. A build whose server logged less than
+     * settleQuietMs ago waits until the log has been quiet that long, but no longer than this.
+     */
+    readonly reloadMaxMs: number;
+    /**
+     * All of the wait apart from a restore (the load, the reloads, the grace time) together: at most this long. Visual Studio starts the
+     * build at once; a server whose load never ends or whose log never goes quiet held F5 over a minute (check-first-run on Windows,
+     * run 53151807555, F5 right after global.json was fixed). A restore still holds the build (a build beside it fails).
+     */
+    readonly otherMaxMs: number;
 }
 
-export const DEFAULT_WAIT: RestoreWaitOptions = { deadlineMs: 5 * 60_000, pollMs: 1000, graceMs: 3000, quietLogMs: 60_000, settleQuietMs: 3000, settleMaxMs: 60_000 };
+export const DEFAULT_WAIT: RestoreWaitOptions = {
+    deadlineMs: 5 * 60_000, pollMs: 1000, graceMs: 3000, quietLogMs: 60_000, settleQuietMs: 3000, settleMaxMs: 20_000, reloadMaxMs: 20_000, otherMaxMs: 30_000,
+};
 
 /** Splits a command line into words, with "quoted" words (Windows' `"C:\Program Files\dotnet\dotnet.exe" restore "C:\a b\x.slnx"`) */
 function words(commandLine: string): string[] {
@@ -87,14 +107,26 @@ export function isRestoreCommand(commandLine: string): boolean {
  * `show` is told each phase the wait is in (not called when there is nothing to wait for).
  */
 export async function waitForServerRestore(deps: RestoreWaitDeps, show: (phase: WaitPhase) => void, cancelled: () => boolean,
-    options: RestoreWaitOptions = DEFAULT_WAIT): Promise<WaitResult> {
+    options: RestoreWaitOptions = DEFAULT_WAIT, spent: WaitSpent = newWaitSpent()): Promise<WaitResult> {
     const start = deps.now();
+    let mark = start;
+    /** Books the time since the last booking to a part */
+    const book = (part: keyof WaitSpent) => {
+        const now = deps.now();
+        spent[part] += now - mark;
+        mark = now;
+    };
+    /** Whether the parts other than a restore have used up their time */
+    const overBudget = () => deps.now() - start - spent.restoring >= options.otherMaxMs;
     let waited = false;
     let sawLoading = false;
     let graceUntil = 0;
     /** Whether the wait saw a restore whose reload it has not seen end yet, and when that restore ended */
     let settling = false;
     let restoreEnded: number | undefined;
+    /** How long the settling may take: settleMaxMs after a restore, reloadMaxMs for a reload the wait found running */
+    let settleMaxMs = options.settleMaxMs;
+    let lookedForReload = false;
     for (;;) {
         if (cancelled()) {
             return 'cancelled';
@@ -102,10 +134,11 @@ export async function waitForServerRestore(deps: RestoreWaitDeps, show: (phase: 
         if (deps.now() - start >= options.deadlineMs) {
             return 'deadline';
         }
-        if (deps.loading()) {
+        if (!overBudget() && deps.loading()) {
             show('loading');
             waited = sawLoading = true;
             await deps.sleep(options.pollMs);
+            book('loading');
             continue;
         }
         if (sawLoading && graceUntil === 0) {
@@ -118,23 +151,40 @@ export async function waitForServerRestore(deps: RestoreWaitDeps, show: (phase: 
             sawLoading = false;
             settling = true;
             restoreEnded = undefined;
+            settleMaxMs = options.settleMaxMs;
             await deps.sleep(options.pollMs);
+            book('restoring');
             continue;
+        }
+        book('other');
+        if (!lookedForReload && !settling) {
+            // once, before a build that found nothing else to wait for: a server that is logging right now reloads a project
+            lookedForReload = true;
+            const age = await deps.logAge();
+            if (age !== undefined && age < options.settleQuietMs) {
+                settling = true;
+                restoreEnded = deps.now();
+                settleMaxMs = options.reloadMaxMs;
+            }
         }
         if (settling) {
             restoreEnded ??= deps.now();
             const age = await deps.logAge();
-            if (age !== undefined && age < options.settleQuietMs && deps.now() - restoreEnded < options.settleMaxMs) {
-                show('loading');
+            if (age !== undefined && age < options.settleQuietMs && deps.now() - restoreEnded < settleMaxMs && !overBudget()) {
+                show('reloading');
+                waited = true;
                 await deps.sleep(options.pollMs);
+                book('reloading');
                 continue;
             }
             settling = false;
         }
-        if (graceUntil > deps.now()) {
+        if (graceUntil > deps.now() && !overBudget()) {
             await deps.sleep(options.pollMs);
+            book('other');
             continue;
         }
+        book('other');
         return waited ? 'waited' : 'none';
     }
 }
@@ -178,9 +228,11 @@ export const PROCESS_QUERY_TIMEOUT_MS = 60_000;
 export function childCommandLines(pid: number): Promise<string[]> {
     return new Promise((resolve, reject) => {
         if (process.platform === 'win32') {
-            // The command lines as base64 of their UTF-8 (the console's code page would garble other characters), see processList.ts
-            const script = "$ErrorActionPreference = 'Stop'; 'processes:' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]"
-                + `(Get-CimInstance Win32_Process -Filter 'ParentProcessId=${Math.trunc(pid)}' | Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | ConvertTo-Json -Compress)))`;
+            // The command lines as base64 of their UTF-8 (the console's code page would garble other characters), see processList.ts.
+            // '' + (...): with no child process ConvertTo-Json gives nothing, and GetBytes threw on it ("String reference not set to an
+            // instance of a String", Windows CI run 53189849673): an empty list instead
+            const script = "$ErrorActionPreference = 'Stop'; 'processes:' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(''"
+                + ` + (Get-CimInstance Win32_Process -Filter 'ParentProcessId=${Math.trunc(pid)}' | Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | ConvertTo-Json -Compress)))`;
             execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, timeout: PROCESS_QUERY_TIMEOUT_MS }, (error, stdout) => {
                 if (error) {
                     reject(error);
@@ -307,10 +359,12 @@ export async function waitForLanguageServerRestore(token?: vscode.CancellationTo
     const wait: Wait = { cancel: () => { cancelled = true; } };
     waits.add(wait);
     const started = Date.now();
+    const spent = newWaitSpent();
     try {
-        const result = await waitForServerRestore(watch.deps(), phase => showWait(wait, phase), () => cancelled || !!token?.isCancellationRequested, options);
+        const result = await waitForServerRestore(watch.deps(), phase => showWait(wait, phase), () => cancelled || !!token?.isCancellationRequested, options, spent);
         if (result !== 'none') {
-            log.info(`Build waited ${Date.now() - started} ms for the C# extension's load and restore: ${result}`);
+            log.info(`Build waited ${Date.now() - started} ms for the C# extension's load and restore: ${result} (load ${spent.loading} ms, `
+                + `restore ${spent.restoring} ms, reload ${spent.reloading} ms, other ${spent.other} ms)`);
             waitedListeners.forEach(listener => listener());
         } else {
             log.debug(`Build did not wait for the C# extension (${Date.now() - started} ms to find out)`);
@@ -325,12 +379,19 @@ export async function waitForLanguageServerRestore(token?: vscode.CancellationTo
     }
 }
 
+/** What the status bar says the build waits for */
+const STATUS_TEXT: Record<WaitPhase, () => string> = {
+    loading: () => t('Waiting for the C# extension to load the solution…'),
+    restoring: () => t('Waiting for the C# extension\'s restore…'),
+    reloading: () => t('Waiting for the C# extension to load the projects again…'),
+};
+
 /** One status bar item for the waits of the moment (Ctrl+Shift+B asks for the tasks and then builds: two waits at once) */
 function showWait(wait: Wait, phase: WaitPhase): void {
     wait.phase = phase;
     statusItem ??= vscode.window.createStatusBarItem('shinobi.build.waitForRestore', vscode.StatusBarAlignment.Left, 50);
     statusItem.name = t('Waiting for the C# extension');
-    statusItem.text = `$(sync~spin) ${phase === 'loading' ? t('Waiting for the C# extension to load the solution…') : t('Waiting for the C# extension\'s restore…')}`;
+    statusItem.text = `$(sync~spin) ${STATUS_TEXT[phase]()}`;
     statusItem.tooltip = t('The build starts when it is done. Click to build now.');
     statusItem.command = BUILD_WITHOUT_WAITING_COMMAND;
     statusItem.show();

@@ -36,7 +36,9 @@ const pack = (ctx, version) => runWith(ctx, 'dotnet', ['pack', '-c', 'Release', 
 /** The solution's manager with its controls (the step's own, as the check had them) */
 async function managerOf(ctx) {
     const { win, L } = ctx;
-    const manager = await L.findFrame(win, /Browse\s+Installed\s+Updates/, 3).catch(() => undefined) ?? await L.openNuGetManager(win);
+    // one look for a manager already open (the step before left it): a loaded webview is there at once, 3 s of looking only cost a step
+    // that starts from fresh() (4.36: 3 s each run)
+    const manager = await L.findFrame(win, /Browse\s+Installed\s+Updates/, 0.5).catch(() => undefined) ?? await L.openNuGetManager(win);
     if (!manager) throw new Error('the NuGet manager did not open');
     const until = async (fn, seconds = 30) => ctx.waitFor(fn, seconds, 500);
     const body = () => manager.locator('body').innerText();
@@ -401,7 +403,7 @@ export default {
             expect: recorded(['a-source-of-a-read-only-machine-wide-file-is-listed-with-it', 'remove-says-that-it-needs-administrator-rights', 'the-read-only-file-is-unchanged-and-the-source-still-listed']),
         },
         {
-            id: '4.41', title: 'Clean-up: no nuget.config, Sources setting or machine-wide config, the feeds stopped; Shop.Core and Shop.Worker as in the sample, restored', budget: 420,
+            id: '4.41', title: 'Clean-up: no nuget.config, Sources setting or machine-wide config, the feeds stopped; Shop.Core and Shop.Worker as in the sample, restored', budget: 420, cleanup: '4.35',
             tour: { do: '(the sample as it was: nuget.config, the setting and PrivLib gone, `dotnet restore`)', expect: 'The solution restores from nuget.org.' },
             run: async ctx => {
                 const p = paths(ctx);

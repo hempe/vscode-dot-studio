@@ -301,7 +301,7 @@ export default {
             expect: recorded(['adds-user-secrets-id', 'opens-secrets-json', 'secrets-empty-in-home', 'value-reaches-app', 'second-time-same']),
         },
         {
-            id: `${ID}.13`, title: 'Clean-up: the workspace as after the .slnx came back (NewConsole, NewWeb and the edits gone)', budget: 120,
+            id: `${ID}.13`, title: 'Clean-up: the workspace as after the .slnx came back (NewConsole, NewWeb and the edits gone)', budget: 120, cleanup: `${ID}.9`,
             tour: { do: '(the workspace as before the Pack steps)', expect: 'No NewConsole or NewWeb; Contoso.slnx, Shop.Core and Shop.Web as in the sample.' },
             run: async ctx => {
                 await fresh(ctx);
@@ -482,7 +482,9 @@ export default {
                 const opened = await ctx.waitFor(async () => (await ctx.L.editorTabs(ctx.win)).includes('Error.cshtml'), 2, 250);
                 ctx.record('off-opens-nothing', !opened, json(await ctx.L.editorTabs(ctx.win)));
                 await ctx.L.solutionToolbar(ctx.win, tree).click('Preview Selected Items');
-                await tab.locator('.codicon-close').click().catch(() => undefined);
+                // the tab's close button (VS Code draws it as codicon-close-small now: '.codicon-close' found nothing and the click waited
+                // its 30 s, here and in S-tree-port.23, 2026-12-30)
+                await tab.locator('.tab-actions .action-label').first().click({ timeout: 5000 }).catch(() => undefined);
             },
             expect: recorded(['click-shows-in-tab', 'preview-tab-italic', 'focus-stays-in-tree', 'off-opens-nothing']),
         },
@@ -518,7 +520,7 @@ export default {
                 const opened = await ctx.waitFor(async () => (await ctx.L.editorTabs(ctx.win)).some(tab => /Add New Item/.test(tab)), 10, 250);
                 ctx.record('ctrl-shift-a', opened, json(await ctx.L.editorTabs(ctx.win)));
                 // the tab's close button (the wizard has the keyboard focus: a palette command would land in its search box)
-                await ctx.win.locator('.tabs-container .tab', { hasText: 'Add New Item' }).locator('.codicon-close').click().catch(() => undefined);
+                await ctx.win.locator('.tabs-container .tab', { hasText: 'Add New Item' }).locator('.tab-actions .action-label').first().click({ timeout: 5000 }).catch(() => undefined);
             },
             expect: recorded(['ctrl-shift-a']),
         },
@@ -598,7 +600,7 @@ export default {
         },
         {
             id: `${ID}.28`, title: 'Open in Solution Explorer on Core.slnx in VS Code\'s Explorer switches the tree to it', budget: 120,
-            tour: { do: 'Add `Core.slnx` with Shop.Core; in the Explorer right-click **Core.slnx** > **Open in Solution Explorer**.', expect: 'The tree shows Core with its one project.', doc: 'docs/solution-explorer.md' },
+            tour: { do: 'Add `Core.slnx` with Shop.Core; in the Explorer right-click **Core.slnx** > **Open in Solution Explorer**.', expect: 'The tree shows Core with its one project, closed (the rows open in Contoso stay Contoso\'s).', doc: 'docs/solution-explorer.md' },
             run: async ctx => {
                 const { win } = ctx;
                 // a second solution with one project (written now: with two at the start, the Solution Explorer would ask which to open)
@@ -612,19 +614,25 @@ export default {
                 // the Solution Explorer comes back to the front with a new webview: the frame whose rows start with Core
                 const treeFrame = async () => {
                     for (const frame of win.frames().filter(f => f.url().includes('fake.html'))) {
-                        const first = await frame.locator('[data-vscode-context]').first().innerText({ timeout: 500 }).catch(() => '');
+                        // the first row (not the tree's element, whose text is every row's: Core opens expanded, shown here the first time)
+                        const first = await frame.locator('.tree-node[data-vscode-context] .node-name').first().innerText({ timeout: 500 }).catch(() => '');
                         if (first.trim() === 'Core') return frame;
                     }
                     return undefined;
                 };
                 let view;
                 await ctx.waitFor(async () => !!(view = await treeFrame()), 30, 500);
+                // Core is open already (a solution shown the first time opens expanded); expandPath leaves an open row alone
                 if (view) await ctx.L.expandPath(win, view, ['Core']);
-                const names = view ? (await ctx.L.rows(view)).map(row => row.name) : [];
+                const rows = view ? await ctx.L.treeRows(view) : [];
+                const names = rows.map(row => row.name);
                 ctx.record('switches-to-core', !!view && names.includes('Core') && !names.includes('Contoso'), json(names.slice(0, 3)));
                 ctx.record('core-one-project', names.includes('Shop.Core') && !names.includes('Shop.Web'), json(names));
+                // The open rows are per solution (Visual Studio's .suo): Shop.Core, open in Contoso earlier, is closed in Core, shown
+                // here the first time (its row open, its project listed and closed)
+                ctx.record('core-project-closed', rows.length === 2 && rows[0].expanded && !rows[1].expanded, json(rows));
             },
-            expect: recorded(['switches-to-core', 'core-one-project']),
+            expect: recorded(['switches-to-core', 'core-one-project', 'core-project-closed']),
         },
     ],
 };

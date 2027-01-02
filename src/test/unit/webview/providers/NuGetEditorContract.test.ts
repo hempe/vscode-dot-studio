@@ -13,6 +13,7 @@ const listening = (name: string) => (mockListeners[name] ?? []).length;
 vi.mock('vscode', () => ({
     window: { showWarningMessage: vi.fn(), showErrorMessage: vi.fn() },
     commands: { executeCommand: vi.fn(async () => undefined) },
+    workspace: { onDidChangeConfiguration: () => ({ dispose() { } }) },
     Uri: { joinPath: vi.fn(() => ({})) },
 }));
 vi.mock('../../../../services/shared/settings', () => ({ Settings: { nugetIncludePrerelease: () => false, nugetPackageSources: () => false } }));
@@ -44,6 +45,7 @@ const mockHandlers = vi.hoisted((): Record<string, Mock> => ({
     handleBulkUpdatePackages: vi.fn(async () => undefined),
     handleBulkConsolidatePackages: vi.fn(async () => undefined),
     getPackageIcon: vi.fn(async () => undefined),
+    getPackageDetails: vi.fn(async () => undefined),
     getPackageReadme: vi.fn(async () => undefined),
     pickSourceFolder: vi.fn(async () => undefined),
     cancelOperation: vi.fn(() => undefined),
@@ -121,6 +123,7 @@ const contract: Contract<NuGetBackendCmd, unknown> = {
     bulkConsolidatePackages: { message: { type: 'bulkConsolidatePackages', payload: { packages: [pkg], includePrerelease: false } }, reached: called(mockHandlers.handleBulkConsolidatePackages) },
     getPackageIcon: { message: { type: 'getPackageIcon', payload: { packageId: 'Serilog', version: '1.0.0' } }, reached: called(mockHandlers.getPackageIcon) },
     getPackageReadme: { message: { type: 'getPackageReadme', payload: { packageId: 'Serilog', version: '1.0.0' } }, reached: called(mockHandlers.getPackageReadme) },
+    getPackageDetails: { message: { type: 'getPackageDetails', payload: { packageId: 'Serilog' } }, reached: called(mockHandlers.getPackageDetails) },
 };
 
 beforeEach(() => {

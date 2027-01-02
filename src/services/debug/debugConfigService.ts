@@ -499,7 +499,10 @@ export class DebugConfigService {
             await vscode.debug.startDebugging(workspaceFolder, config, { noDebug });
             return;
         }
-        await vscode.debug.startDebugging(workspaceFolder, 'Startup', { noDebug });
+        // The configuration as launch.json has it now, not by its name: VS Code reads launch.json a moment after we wrote it, and by
+        // name it started the one before. Ctrl+F5 right after the .slnLaunch was deleted ran the old "Startup" compound, whose
+        // configurations were gone by then, and nothing started ("Could not find launch configuration", S-startup-profiles.6, CI)
+        await vscode.debug.startDebugging(workspaceFolder, startupConfig ?? 'Startup', { noDebug });
     }
 
     /** Starts the "Startup" compound when launch.json has one; false when it has none */

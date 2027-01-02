@@ -20,6 +20,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, re
 import { join } from 'node:path';
 import { json, recorded } from '../steps-lib.mjs';
 import { answers, portFree } from '../helpers/p8.mjs';
+import { keepOwnWindow } from '../helpers/p1-find.mjs';
 
 /** The apps (made once by the first step) and the VS Codes of the steps */
 let SRC;
@@ -125,8 +126,16 @@ function debugging(ctx, run) {
         await win.keyboard.press('F9');
         ctx.record('a-breakpoint-in-at-line', await waitFor(async () => await glyphs() > before, 5), `${file}:${line}`);
     };
-    /** The slug of the breakpoint already set, recorded as not needed when every breakpoint was new (the old check's case) */
-    const breakpointsDone = () => { if (/^not recorded/.test(ctx.recorded('a-breakpoint-in-at-line-already').detail ?? '')) ctx.notApplicable('a-breakpoint-in-at-line-already', 'no breakpoint was set before'); };
+    /**
+     * The breakpoint slug the step's files never needed, recorded as not applicable: "already" when every breakpoint was new (the old
+     * check's case), the new one when every file had its breakpoint already (S-blazor.8 after .7 set Counter.razor's on .NET 11's
+     * template, run 52831485440)
+     */
+    const breakpointsDone = () => {
+        const unset = slug => /^not recorded/.test(ctx.recorded(slug).detail ?? '');
+        if (unset('a-breakpoint-in-at-line-already')) ctx.notApplicable('a-breakpoint-in-at-line-already', 'no breakpoint was set before');
+        else if (unset('a-breakpoint-in-at-line')) ctx.notApplicable('a-breakpoint-in-at-line', 'every breakpoint was set already');
+    };
     const continueButton = win.locator('.debug-toolbar .codicon-debug-continue');
     const toolbar = win.locator('.debug-toolbar');
     const state = async () => ({
@@ -150,8 +159,45 @@ function debugging(ctx, run) {
         ctx.record('stop-ends-the-debugging', await waitFor(async () => !await toolbar.isVisible().catch(() => false), 60));
         ctx.record('the-app-is-gone-port-free', await waitFor(() => portFree(port), 30), String(port));
     };
+    /**
+     * Continue from the stop at `file`:`line`: the debug toolbar's Continue (the session it shows is the paused one, else it would show
+     * Pause), until the window is no longer paused there. F5 pressed once in S-blazor.6 left the server paused in Program.cs for the
+     * next three minutes (PR #220, run 52785300314): a key goes where the focus is, the button does not depend on it
+     */
+    const resume = async (file, line) => {
+        const stillThere = async () => { const now = await state(); return now.paused && now.tab === file && now.line === line; };
+        for (let attempt = 1; attempt <= 3; attempt++) {
+            await continueButton.click({ timeout: 5000 }).catch(() => win.keyboard.press('F5'));
+            if (await waitFor(async () => !await stillThere(), 10)) {
+                if (attempt > 1) ctx.note(`Continue took ${attempt} clicks to leave ${file}:${line}`);
+                return true;
+            }
+        }
+        ctx.note(`still paused in ${file}:${line} after three clicks on Continue: ${json(await state())}`);
+        return false;
+    };
+    /**
+     * Waits for the stop in the browser's code (`stopsAt`), the page of `url` looked at after a minute without one: a page that did not
+     * load (ERR_CONNECTION_REFUSED: the C# extension opened the browser before the app listened, #183) is reloaded; whatever else it shows
+     * is noted, so a failure says what the browser had (PR #220, run 52785300314: S-blazor.4 waited five minutes with no stop and no clue)
+     */
+    const stopsInBrowserAt = async (label, file, line, url, seconds = 300) => {
+        const atLine = async () => { const now = await state(); return now.paused && now.tab === file && now.line === line; };
+        if (!await waitFor(atLine, 60)) {
+            const page = await browserPage(url);
+            if (!page) ctx.note(`${label}: no stop after 60 s and no browser page of ${url} (by the DevTools ports of the running browsers)`);
+            else if (/ERR_CONNECTION_REFUSED/.test(page.text)) {
+                ctx.note(`XFAIL #183: ${label}: the page did not load by itself (ERR_CONNECTION_REFUSED); reloaded`);
+                await page.reload();
+            } else {
+                ctx.note(`${label}: no stop after 60 s; the page shows: ${page.text.replace(/\s+/g, ' ').trim().slice(0, 300)}`);
+                page.close();
+            }
+        }
+        return stopsAt(label, file, line, 'browser', Math.max(seconds - 60, 30));
+    };
     const startup = () => JSON.parse(readFileSync(join(ws.folder, '.vscode/launch.json'), 'utf8').replace(/^\s*\/\/.*$/gm, '')).configurations.find(c => c.name === 'Startup');
-    return { waitFor, setBreakpoint, breakpointsDone, stopsAt, stop, state, startup };
+    return { waitFor, setBreakpoint, breakpointsDone, stopsAt, stopsInBrowserAt, resume, stop, state, startup };
 }
 
 /** Linux: the page whose URL matches in the browser F5 started (found by its DevTools port): its text and a reload */
@@ -276,10 +322,11 @@ export default {
                 d.breakpointsDone();
                 await L.runCommand(MS.win, 'View: Show Run and Debug');
                 await L.runCommand(MS.win, 'Debug: Start Debugging');
-                if (await d.stopsAt('F5 on WasmApp', 'Counter.razor', LINES.counter, 'browser')) {
-                    await MS.win.keyboard.press('F5');
+                if (await d.stopsInBrowserAt('F5 on WasmApp', 'Counter.razor', LINES.counter, /localhost:5299/)) {
+                    await d.resume('Counter.razor', LINES.counter);
                     await d.stopsAt('Continue', 'Greeter.cs', LINES.greeter, 'browser', 60);
                 }
+                if (ctx.failing()) await keepOwnWindow(ctx, MS, MS.ws.work, 'microsoft');
                 await d.stop(5299);
             },
             expect: recorded([...BREAKPOINT_SLUGS, ...STOP_SLUGS]),
@@ -330,19 +377,12 @@ export default {
                     d.breakpointsDone();
                     await L.runCommand(MS.win, 'Debug: Start Debugging');
                     if (await d.stopsAt('F5 on WebApp', 'Program.cs', LINES.program, 'server')) {
-                        await MS.win.keyboard.press('F5');
+                        await d.resume('Program.cs', LINES.program);
                         // #183: the C# extension opens the browser before the server listens; without the browser's own reload the page stays
-                        // ERR_CONNECTION_REFUSED (known): reloaded here
-                        const atCounter = async () => { const now = await d.state(); return now.paused && now.tab === 'Counter.razor' && now.line === LINES.counter; };
-                        if (!await d.waitFor(atCounter, 60)) {
-                            const page = await browserPage(/localhost:5297/);
-                            if (page && /ERR_CONNECTION_REFUSED/.test(page.text)) {
-                                ctx.note('XFAIL #183: the client\'s page did not load by itself after Continue (ERR_CONNECTION_REFUSED); reloaded');
-                                await page.reload();
-                            } else page?.close();
-                        }
-                        await d.stopsAt('the client', 'Counter.razor', LINES.counter, 'browser', 120);
+                        // ERR_CONNECTION_REFUSED (known): reloaded there
+                        await d.stopsInBrowserAt('the client', 'Counter.razor', LINES.counter, /localhost:5297/, 180);
                     }
+                    if (ctx.failing()) await keepOwnWindow(ctx, MS, MS.ws.work, 'microsoft');
                     await d.stop(5297);
                     await L.runCommand(MS.win, 'Debug: Remove All Breakpoints');
                 } finally {

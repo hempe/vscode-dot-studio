@@ -145,7 +145,7 @@ Service references, Entity Framework, scaffolding and databases.
 
 What may still come, and what decides it.
 
-- **Planned** (after 2.0, [the roadmap](roadmap.md#23-and-later-features-on-the-cleaner-base)): Docker launch profiles; Publish with IIS Web Deploy and FTP; the Diagnostic Tools window.
+- **Planned** (after 1.11, [the roadmap](roadmap.md#later-features-on-the-cleaner-base)): Docker launch profiles; Publish with IIS Web Deploy and FTP; the Diagnostic Tools window.
 - **To be built when someone opens an issue:** the rest of per-framework packages for multi-targeted projects ([#116](https://github.com/hempe/vscode-dot-studio/issues/116): Central Package Management, `Choose` blocks, versions as properties), Solution Explorer search, refactorings the Roslyn server lacks, accessibility of the views.
 - **Not possible today:**
   - Edit and Continue and Hot Reload with the debugger attached (with either C# extension's debugger; only Visual Studio and C# Dev Kit have it);

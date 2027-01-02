@@ -11,6 +11,7 @@ import { projectFileKind } from '../../parsers/projectKind';
 import { LookupCache } from './lookupCache';
 import { frameworkRows, referencedIds } from './frameworkPackageReferences';
 import { parseTargetFrameworks } from '../../parsers/targetFrameworks';
+import { untilNoPackageCommand } from './terminalPackageCommands';
 
 const log = logger('PackageInstalledService');
 
@@ -117,6 +118,8 @@ export class PackageInstalledService {
             const args = ['list', projectArg, 'package', '--format', 'json'];
             log.debug(`Getting packages for project: dotnet ${args.join(' ')} (cwd: ${workingDir})`);
 
+            // Not while a terminal's dotnet add/remove package writes a project file (#226)
+            await untilNoPackageCommand();
             const { stdout, stderr } = await execDotnet(args, { cwd: workingDir, timeout: 15000 });
 
             if (stderr && !stderr.includes('warn')) {

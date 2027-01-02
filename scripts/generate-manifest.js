@@ -28,7 +28,7 @@ const pkgPath = path.join(root, 'package.json');
 const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
 fs.writeFileSync(pkgPath, JSON.stringify(manifest.applyCommandContributions(pkg), null, 2) + '\n');
 
-// The titles are NLS keys in package.json: their English text goes here; the Chinese one is written by hand in package.nls.zh-cn.json
+// The titles are NLS keys in package.json: their English text goes here; the translations are written by hand in package.nls.<language>.json (scripts/languages.js)
 const nlsPath = path.join(root, 'package.nls.json');
 const nls = JSON.parse(fs.readFileSync(nlsPath, 'utf8'));
 fs.writeFileSync(nlsPath, sortedText({ ...nls, ...manifest.buildCommandNls() }));

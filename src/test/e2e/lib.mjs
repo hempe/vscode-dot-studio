@@ -20,24 +20,28 @@ export { prepareFixture, prepareWorkspace, toSln, writeSln } from './lib/workspa
 export { editorCli, extensionsHome, installExtension, launch, linkCSharp, linkMonoDebug } from './lib/launch.mjs';
 // VS Code's IPC socket in the profile folder, too long on macOS for a long work folder name
 export { checkIpcHandleLength, mainSocketPath } from './lib/ipcHandle.mjs';
-// VS Code and the extension in Chinese
-export { chinese, zh } from './lib/chinese.mjs';
+// VS Code and the extension in another display language (Chinese, German...)
+export { chinese, displayLanguage, translations, uiLanguage, zh } from './lib/language.mjs';
 // Commands and servers outside VS Code
 export { runAndFetch, sh, startServer } from './lib/processes.mjs';
+// Process trees: the real children of a process (start times on Windows, a reused parent id is not a child) and their kill, no taskkill /T
+export { ancestorsOf, descendantsOf, isChildOf, kill, killTree, parseProcessTable, processTable, strangersBelow } from './lib/process-tree.mjs';
 // NuGet: a local feed, the package manager's page
 export { openNuGetManager, startFeed } from './lib/nuget.mjs';
 // The Solution Explorer's tree
-export { closeHint, closeWorkbenchHover, dragSideBarTo, expandAll, expandPath, mouseOffTree, narrowSideBar, openSolutionExplorer, reopen, rowByName, rowInfo, rows, rowsNamed, settle, sideBarWidth, solutionToolbar } from './lib/tree.mjs';
+export { addStyle, closeHint, closeWorkbenchHover, dragSideBarTo, expandAll, expandPath, mouseOffTree, narrowSideBar, openSolutionExplorer, reopen, rowByName, rowInfo, rows, rowsNamed, settle, sideBarWidth, solutionToolbar, treeRows, withDeadline } from './lib/tree.mjs';
 // Its context menus and Rename
 export { contextMenu, contextMenuOn, menuLabels, openContextMenu, pickMenu, renameRow } from './lib/menus.mjs';
 // Dragging rows
 export { dragRow, effectsOver, printDragLog, recordDragEvents, startRowDrag, takeDragEvents } from './lib/drag.mjs';
 // The palette, Quick Open, quick picks, input boxes, the file dialog, notifications, dialogs, editor tabs, webview frames
-export { answerFileDialog, answerInput, answerInputBox, clearToasts, closeActiveEditor, editorTabs, findFrame, focusInWebview, freeFocus, modal, openFileByName, openQuickInput, pickQuick, quickInput, quickItems, runCommand, toasts, waitForInputPrompt, waitForNotification, waitForToast } from './lib/workbench.mjs';
+export { answerFileDialog, answerInput, answerInputBox, clearToasts, closeActiveEditor, editorTabs, findFrame, focusInWebview, freeFocus, goToLine, modal, openFileByName, openQuickInput, pickQuick, quickInput, quickItems, runCommand, toasts, typeIntoQuickInput, waitForInputPrompt, waitForNotification, waitForToast } from './lib/workbench.mjs';
 // axe-core in a webview's frame (accessibility)
 export { AXE_TAGS, runAxe } from './lib/axe.mjs';
 // Terminals
 export { DOTNET_IN_TERMINAL, terminalBuffer, terminalText } from './lib/terminal.mjs';
+// Whether the .NET in use is source-built (a distribution's package): the known issues #132 and #221 are only there
+export { PLACEHOLDER_VERSION, dotnetRootOnPath, generatorsNotLoaded221, sdkInUse, sdkVersionOf, sourceBuiltFile, sourceBuiltGenerators, targetingPack, watchCrashes132 } from './lib/sdk.mjs';
 // The checks' Ctrl shortcuts spelled for macOS (Cmd there)
 export { key, mac } from './keys.mjs';
 // Waiting for generated and saved files (Windows writes them empty first and locks them while writing): files.mjs

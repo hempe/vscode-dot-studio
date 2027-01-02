@@ -15,6 +15,14 @@ The tree has these kinds of nodes:
 | Folder, file | What is in the project's folder. SDK-style projects include files by location, and so does the tree (`bin`, `obj` and similar are left out) |
 | Dependencies | The project's references, see below |
 
+A solution opened for the first time shows expanded, as in Visual Studio: its projects and solution folders are listed, each of them closed. After that the tree opens as you left it, also with the solution row closed.
+
+Each solution remembers its own open rows, as Visual Studio keeps them per solution:
+
+- Another solution in the same folder (Open Solution..., a second `.slnx` next to the first) opens with its own rows, not the ones open in the solution before.
+- A [solution filter](#solution-filters) has its own rows too, apart from its solution's; opened for the first time it shows expanded.
+- A renamed solution keeps its rows.
+
 ### Adding solution items
 
 **Solution items** are added as in Visual Studio. Right-click the solution or a solution folder > **Add** > **New Item...** (Ctrl+Shift+A) creates a file next to the solution. You can create:
@@ -62,6 +70,8 @@ The tree follows changes on disk: new, deleted and renamed files, edited project
 - **Replaced files:** a solution or project file replaced rather than edited in place (`git checkout` of a branch where it differs, `sed -i`, an editor that saves to a new file and renames it) is read again with the open rows kept, as in Visual Studio.
 - **Deleted solution file:** a solution file deleted for good (gone for more than 1.5 seconds) closes the solution, and it opens again when the file comes back.
 - **Deleted project file:** the project shows as unavailable until the file is back.
+- **Every kind of file:** `.log`, `.bak`, `.dll`, `.tmp` files and the like come and go too, and so do files in a `build`, `packages` or `coverage` folder the project includes files from. A `.user` file shows only with Show All Files, as in Visual Studio.
+- **Temporary files:** a new file the project doesn't list yet makes MSBuild read the project again, once per burst of changes. A file that is gone again by then (the temporary file an editor writes while saving) costs nothing.
 
 A `.sln` opened in the editor is highlighted (sections, project lines, GUIDs, configurations; the grammar is from vscode-solution-explorer); a `.slnx` is XML and VS Code highlights it as such.
 

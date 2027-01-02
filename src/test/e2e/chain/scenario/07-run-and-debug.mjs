@@ -6,9 +6,11 @@
 // inline-values.png (7.15), the site's hotreload.gif (7.19: the page in VS Code's own browser, not Firefox as capture.sh had it);
 // CM5: exception-settings.png (7.21).
 //
-// The apps are the sample's (net10.0): netcoredbg cannot debug a .NET 11 app on this machine. CHAIN_DOTNET_ROOT: a .NET SDK that VS Code
+// The apps are the sample's, on appFramework() like every chapter's (net11.0 on CI; net10.0 where netcoredbg cannot debug the machine's
+// source-built runtime 11, frameworks.mjs debuggableRuntime). CHAIN_DOTNET_ROOT: a .NET SDK that VS Code
 // and its terminals use first (PATH and DOTNET_ROOT) in this chapter: dotnet watch of a source-built SDK 11 (Linux distributions) crashes
-// a net10 app (#132), Microsoft's SDK does not; without it the machine's dotnet runs.
+// a net10 app (#132), Microsoft's SDK does not; without it the machine's dotnet runs, and the dotnet watch steps (7.13, 7.18, 7.19) are
+// XFAIL #132 where that is a source-built SDK 11 (helpers/p8.mjs WATCH_SOURCE_BUILT).
 //
 // Fixtures -> how they enter the chain: chapter 2's checkpoint (Contoso as the sample). Shop.Web for Attach to Process runs outside VS
 // Code on port 5181 (as capture.sh), started and stopped by the steps. The startup profile of 7.7, the Index.cshtml edit of 7.13 and the
@@ -17,7 +19,7 @@ import { spawn } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { collapseAll, csharpSettled, fresh, json, quickOpen, recorded, runIn, debugOutput, sampleText, unstick } from '../steps-lib.mjs';
-import { browserEnv, browserStandIn } from '../helpers/p8.mjs';
+import { browserEnv, browserStandIn, WATCH_SOURCE_BUILT } from '../helpers/p8.mjs';
 
 const sdk = process.env.CHAIN_DOTNET_ROOT;
 /** A file of the sample as the copy has it (retargeted to the run's framework: steps-lib.mjs sampleText) */
@@ -311,7 +313,7 @@ export default {
             },
         },
         {
-            id: '7.8', title: 'Clean-up: no startup profile; launch.json and tasks.json as in the sample, Shop.Web the startup project again', budget: 120,
+            id: '7.8', title: 'Clean-up: no startup profile; launch.json and tasks.json as in the sample, Shop.Web the startup project again', budget: 120, cleanup: '7.3',
             tour: { do: '(the sample as it was: the profile file deleted, launch.json and tasks.json put back)', expect: 'The status bar says Shop.Web: http.' },
             run: async ctx => {
                 await fresh(ctx);
@@ -395,7 +397,7 @@ export default {
             },
         },
         {
-            id: '7.11', title: 'Clean-up: the app on port 5181 stopped', budget: 60,
+            id: '7.11', title: 'Clean-up: the app on port 5181 stopped', budget: 60, cleanup: '7.9',
             tour: { do: '(the app stopped)', expect: 'Nothing answers on port 5181.' },
             run: async ctx => { stopAttachApp(); },
             expect: [{ id: '7.11/stopped', check: async ctx => ({ ok: await ctx.waitFor(async () => await fetchText('http://localhost:5181/') === undefined, 30), detail: 'port 5181 still answers' }) }],
@@ -414,7 +416,7 @@ export default {
             expect: [{ id: '7.12/open', check: async ctx => ({ ok: await ctx.win.locator('.tabs-container .tab.active', { hasText: 'Index.cshtml' }).count() > 0, detail: json(await ctx.L.editorTabs(ctx.win)) }) }],
         },
         {
-            id: '7.13', title: 'Debug > Start with dotnet watch (Hot Reload): a saved edit of the page reaches the running app', budget: 420,
+            id: '7.13', title: 'Debug > Start with dotnet watch (Hot Reload): a saved edit of the page reaches the running app', budget: 420, knownIssue: WATCH_SOURCE_BUILT,
             tour: {
                 do: 'Right-click **Shop.Web** > **Debug** > **Start with dotnet watch (Hot Reload)**; once it runs, add a line to Index.cshtml and save.',
                 expect: 'A terminal "Shop.Web (watch)" with the flame icon; the app answers on its http profile\'s port 5184; after the save the terminal says the change was applied and the page shows the new line, without a restart.',
@@ -466,7 +468,7 @@ export default {
             },
         },
         {
-            id: '7.14', title: 'Clean-up: the watch terminal closed stops the app; Index.cshtml as in the sample', budget: 90,
+            id: '7.14', title: 'Clean-up: the watch terminal closed stops the app; Index.cshtml as in the sample', budget: 90, cleanup: '7.12',
             tour: { do: 'Run **Terminal: Kill All Terminals**.', expect: 'dotnet watch and the app end; port 5184 is free.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 await ctx.L.clearToasts(ctx.win);
@@ -486,7 +488,7 @@ export default {
             }],
         },
         {
-            id: '7.18', title: "Shop.Web with dotnet watch again, its page in VS Code's browser beside Index.cshtml (the site's hotreload image)", budget: 480,
+            id: '7.18', title: "Shop.Web with dotnet watch again, its page in VS Code's browser beside Index.cshtml (the site's hotreload image)", budget: 480, knownIssue: WATCH_SOURCE_BUILT,
             tour: {
                 do: 'Open **Index.cshtml**; right-click **Shop.Web** > **Debug** > **Start with dotnet watch (Hot Reload)**; run **Simple Browser: Show** with http://localhost:5184 (VS Code opens its integrated browser) and move it into the right editor group.',
                 expect: 'The page "Welcome to the Contoso shop", styled (Bootstrap from the Razor Pages template\'s wwwroot/lib, which the sample leaves out), beside the editor.',
@@ -549,7 +551,7 @@ export default {
             ],
         },
         {
-            id: '7.19', title: 'An edit of the heading saved: dotnet watch applies it and VS Code\'s browser shows it, without a restart', budget: 180,
+            id: '7.19', title: 'An edit of the heading saved: dotnet watch applies it and VS Code\'s browser shows it, without a restart', budget: 180, knownIssue: WATCH_SOURCE_BUILT,
             tour: {
                 do: 'In **Index.cshtml** type `Hot Reload: ` in front of the heading (line 8) and save.',
                 expect: 'The terminal says the change was applied; the page in VS Code\'s browser refreshes by itself and its heading starts with "Hot Reload:".',
@@ -607,7 +609,7 @@ export default {
             },
         },
         {
-            id: '7.20', title: 'Clean-up: the watch terminal closed stops the app; the browser closed; Index.cshtml as in the sample, no wwwroot/lib', budget: 90,
+            id: '7.20', title: 'Clean-up: the watch terminal closed stops the app; the browser closed; Index.cshtml as in the sample, no wwwroot/lib', budget: 90, cleanup: '7.18',
             tour: { do: 'Run **Terminal: Kill All Terminals**; close the editors.', expect: 'dotnet watch and the app end; port 5184 is free; the sample as it was.', doc: 'docs/run-and-debug.md' },
             run: async ctx => {
                 // the browser's page (its own web contents) keeps the window's keyboard focus after 7.19 (a click on a tab does not take it

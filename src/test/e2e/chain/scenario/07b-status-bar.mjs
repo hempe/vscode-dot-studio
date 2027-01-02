@@ -110,7 +110,7 @@ export default {
             expect: recorded(['visual-studio-s-message', 'nothing-built-no-bin-of-shop', 'the-startupprebuild-task-did-not-run', 'no-debug-session']),
         },
         {
-            id: '7.33', title: 'Clean-up: Shop.Web: http the startup project again, Shop.Core\'s build output back, launch.json and tasks.json as in the sample', budget: 120,
+            id: '7.33', title: 'Clean-up: Shop.Web: http the startup project again, Shop.Core\'s build output back, launch.json and tasks.json as in the sample', budget: 120, cleanup: '7.30',
             tour: { do: '(Shop.Web with its http profile picked in the status bar; the sample\'s launch.json and tasks.json)', expect: 'The status bar says Shop.Web: http.' },
             run: async ctx => {
                 const { win, L } = ctx;

@@ -48,8 +48,8 @@ vi.mock('vscode', () => ({
         showInformationMessage: (...args: unknown[]) => mockShowInformationMessage(...args),
     },
     workspace: {
-        createFileSystemWatcher: (pattern: { base: string; pattern: string }) => {
-            const file = `${pattern.base}/${pattern.pattern}`;
+        createFileSystemWatcher: (pattern: string | { base: string; pattern: string }) => {
+            const file = typeof pattern === 'string' ? pattern : `${pattern.base}/${pattern.pattern}`;
             mockWatched.push(file);
             return {
                 onDidCreate: mockOn(`create:${file}`),
@@ -126,6 +126,8 @@ import { StartupProjectsPanel } from '../../../../webview/providers/StartupProje
 const ctx = { extensionUri: {} } as never;
 
 const ROOT = path.resolve('/repo');
+/** The projects' launch profiles (the Launch profile column) */
+const LAUNCH_SETTINGS = '**/Properties/launchSettings.json';
 
 function fakeSolution(name: string) {
     const solutionPath = path.join(ROOT, `${name}.sln`);
@@ -281,13 +283,21 @@ describe('Configure Startup Projects tab', () => {
 
     it('refreshes when the solution, its profile files or the startup choice change', async () => {
         StartupProjectsPanel.show(ctx);
-        expect(mockWatched).toEqual([`${ROOT}/Shop.slnLaunch*`]);
+        expect(mockWatched).toEqual([`${ROOT}/Shop.slnLaunch*`, LAUNCH_SETTINGS]);
         fire('solution:Shop');
         fire(`create:${ROOT}/Shop.slnLaunch*`);
         fire(`change:${ROOT}/Shop.slnLaunch*`);
         fire(`delete:${ROOT}/Shop.slnLaunch*`);
         fire('choice');
         await waitFor(() => expect(types()).toEqual(['state', 'state', 'state', 'state', 'state']));
+    });
+
+    // The Launch profile column lists each project's profiles: a profile added to launchSettings.json (by hand, by Visual Studio on
+    // another machine, by a pull) shows in the open tab
+    it.each(['create', 'change', 'delete'])("refreshes when a project's launchSettings.json is %sd", async event => {
+        StartupProjectsPanel.show(ctx);
+        fire(`${event}:${LAUNCH_SETTINGS}`);
+        await waitFor(() => expect(types()).toEqual(['state']));
     });
 
     it('sends the state once for a burst of solution changes (a branch switch: one per file of the open folders)', async () => {
@@ -305,7 +315,7 @@ describe('Configure Startup Projects tab', () => {
         mockSolution = fakeSolution('Other');
         fire('activeSolution');
         await waitFor(() => {
-            expect(mockWatched).toEqual([`${ROOT}/Other.slnLaunch*`]);
+            expect(mockWatched).toEqual([`${ROOT}/Other.slnLaunch*`, LAUNCH_SETTINGS]);
             expect(listening('solution:Shop')).toBe(0);
             expect(listening('solution:Other')).toBe(1);
             expect(types()).toEqual(['state']);

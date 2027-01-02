@@ -75,6 +75,12 @@ export function registerNuGet(deps: NuGetDeps): { editorProvider(): Promise<NuGe
     deps.subscriptions.push(
         packageUpdateNotes.onDidChange(() => deps.refreshTree()),
         deps.projectEvaluated(projectPath => packageUpdateNotes.invalidate(projectPath)),
+        // The tree reads the notes when it shows the packages: shown again, they follow shinobi.nuget.checkForUpdates
+        vscode.workspace.onDidChangeConfiguration(event => {
+            if (event.affectsConfiguration('shinobi.nuget.checkForUpdates')) {
+                deps.refreshTree();
+            }
+        }),
     );
 
     const projectFileNuGetFor = projectFileNuGetOnOpen(deps);

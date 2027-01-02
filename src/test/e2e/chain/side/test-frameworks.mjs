@@ -47,12 +47,17 @@ async function walkNames(ctx) {
     })));
     await win.locator('.part.sidebar .pane-body .monaco-list').first().focus();
     await win.keyboard.press('Home');
-    for (let i = 0; i < 40; i++) {
+    const focusedIndex = () => win.locator('.part.sidebar .pane-body .monaco-list-row.focused').first().getAttribute('data-index', { timeout: 500 }).catch(() => null);
+    // down to the last row: the walk ends when the focus stayed on the same row three times (its 40 rounds ran on after the end, 2026-12-30)
+    for (let i = 0, still = 0, last = null; i < 40 && still < 3; i++) {
         await win.keyboard.press('ArrowRight');
         await win.waitForTimeout(120); // the pause of the walk: a busy machine draws the opened row's children late
         await win.keyboard.press('ArrowDown');
         await win.waitForTimeout(40);
         for (const row of await read()) seen.set(row.text.replace(/\s*\d+(\.\d+)?\s*(ms|s|min)$/, ''), row);
+        const index = await focusedIndex();
+        still = index !== null && index === last ? still + 1 : 0;
+        last = index;
     }
     return seen;
 }
@@ -324,6 +329,8 @@ export default {
                 const dll = join(dir, 'bin', 'Debug', 'net8.0', 'Extra.dll');
                 // the extension reads the changed solution before the build starts: until the Solution Explorer shows Extra
                 const tree = await ctx.tree();
+                // (the solution row open: closed, it shows no project, and the wait ran its 30 s each run, 2026-12-30)
+                await ctx.L.expandPath(win, tree, ['TestFrameworks']);
                 await ctx.waitFor(async () => await ctx.L.rowByName(tree, 'Extra').count() > 0, 30);
                 await t.show();
                 await win.keyboard.press('Control+Shift+b');

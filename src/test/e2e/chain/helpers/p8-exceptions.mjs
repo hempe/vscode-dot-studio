@@ -33,6 +33,9 @@ const THROW_LINES = { 14: IOE, 16: ORDER, 17: NSE };
 const FILTERS = { microsoft: { all: 'All Exceptions', unhandled: 'User-Unhandled Exceptions' }, 'open-vsx': { all: 'all', unhandled: 'user-unhandled' } };
 const FIXTURE = { folder: 'Demo', settings: { 'files.readonlyInclude': { '**/*.cs': true } } };
 
+/** The attribute resume() puts on the exception widget of the stop it continues from */
+const SEEN = 'data-chain-seen';
+
 /** The helpers of the old check, bound to the step's ctx; `kind` 'microsoft' (vsdbg) or 'open-vsx' (netcoredbg) */
 function tools(ctx, kind) {
     const { win, L } = ctx;
@@ -44,16 +47,25 @@ function tools(ctx, kind) {
     /** The exception widget's text at the stop (the type from the marker in its message) */
     const stopInfo = async () => {
         let text = '';
-        await waitFor(async () => /-MARK/.test(text = (await win.locator('.exception-widget').allInnerTexts().catch(() => [])).join(' ').replace(/\s+/g, ' ').trim()), 10);
+        await waitFor(async () => /-MARK/.test(text = (await win.locator(`.exception-widget:not([${SEEN}])`).allInnerTexts().catch(() => [])).join(' ').replace(/\s+/g, ' ').trim()), 10);
         const marker = Object.keys(TYPES).find(key => text.includes(key));
         return { type: marker ? TYPES[marker] : `? ${text.slice(0, 160)}`, text };
     };
     const nextStop = async seconds => await waitFor(paused, seconds) ? stopInfo() : undefined;
+    /**
+     * Continues from a stop. The stop's exception widget is marked first and resuming waits until that widget is gone: VS Code closes it
+     * on continue and makes a new one for the next stop, which stopInfo reads (it skips marked ones). The two swallowed throws come
+     * milliseconds apart, so "not paused" was rarely seen between two stops: waiting for it and then for no widget at all ran 5 s + 3 s
+     * to the limit per stop (S-exceptions-netcoredbg: 50 times, 200 s a run, 2026-12-30)
+     */
     const resume = async () => {
+        const marked = await win.locator('.exception-widget').evaluateAll((widgets, seen) => {
+            widgets.forEach(widget => widget.setAttribute(seen, ''));
+            return widgets.length;
+        }, SEEN).catch(() => 0);
         await continueButton().click();
-        await waitFor(async () => !await paused(), 5);
-        // the widget of the stop before must be gone, or the next stop reads it
-        await waitFor(async () => await win.locator('.exception-widget').count() === 0, 3);
+        if (marked > 0) await waitFor(async () => await win.locator(`.exception-widget[${SEEN}]`).count() === 0, 5);
+        else await waitFor(async () => !await paused(), 5);
     };
     const stops = async (count, seconds = 10) => {
         const types = [];
@@ -79,7 +91,9 @@ function tools(ctx, kind) {
     /** F5 (the launch configuration Demo App): whether the app runs in the debugger */
     const start = async () => {
         if (await toolbar().isVisible().catch(() => false)) await stopSession();
-        await win.locator('.part.editor').first().click({ position: { x: 300, y: 200 } }).catch(() => {});
+        // the keyboard out of the Exception Settings tab for the palette: a click on an empty spot of the status bar. A click into the
+        // editor area at 300,200 landed on the tab's webview when it filled the area (S-exceptions-netcoredbg.10: 30 s to the limit, 2026-12-30)
+        await L.freeFocus(win);
         await L.runCommand(win, 'Debug: Start Debugging');
         const running = await waitFor(async () => await toolbar().isVisible().catch(() => false), 60);
         const rounds = await waitFor(async () => round() >= 0, 60);
@@ -100,7 +114,13 @@ function tools(ctx, kind) {
             await waitFor(async () => await groups.count() === 1, 5);
             await L.runCommand(win, 'View: Two Columns Editor Layout');
             await waitFor(async () => await groups.count() === 2, 5);
+            // The tab opens in the active group: the second one must be active first. Focus Second Editor Group from the palette left
+            // the first one active (the tab opened on the left, and the wait for it on the right ran its 10 s, 2026-12-30): a click into
+            // the empty group if it is not
+            const secondActive = async () => /\bactive\b/.test(await groups.nth(1).getAttribute('class').catch(() => '') ?? '');
             await L.runCommand(win, 'View: Focus Second Editor Group');
+            if (!await waitFor(secondActive, 2)) await groups.nth(1).click().catch(() => {});
+            await waitFor(secondActive, 5);
             await L.runCommand(win, '.NET: Exception Settings');
             await waitFor(() => inGroup(1), 10);
             await L.runCommand(win, 'View: Lock Editor Group');
@@ -281,7 +301,8 @@ export function exceptionTour(kind) {
                     ctx.record('the-category-row-shows-continue-when', (await t.categoryRow().innerText()).includes('Continue when unhandled in user code'));
                     const started = await t.start();
                     ctx.record('f5-starts-the-app-in-the', started.ok, started.detail);
-                    const quiet = await t.nextStop(5);
+                    // an expected "no": the Demo throws all three types every round (300 ms apart), so 3 s are about ten rounds without a stop
+                    const quiet = await t.nextStop(3);
                     ctx.record('with-every-type-continuing-and-nothing', !quiet && t.round() > 2, `${quiet?.type ?? 'no stop'}, round ${t.round()}`);
                     await t.setThrown(IOE, true);
                     const after = await t.stops(3, 10);
@@ -522,12 +543,17 @@ export function exceptionTour(kind) {
                             const stop = await t.nextStop(15);
                             if (!stop) break;
                             // vsdbg's first stop of a session with a condition can come without the exception widget (measured: stopped at
-                            // Program.cs line 14, the InvalidOperationException's throw, widget empty for 10 s): the type from the stopped line
+                            // Program.cs line 14, the InvalidOperationException's throw, widget empty for 10 s): the type from the stopped line,
+                            // the first frame in Program.cs (on .NET 11 the top row is "[External Code]", the throw's frame below it: run
+                            // 52825558389, Linux and Windows)
                             if (stop.type.startsWith('?')) {
                                 await ctx.L.runCommand(ctx.win, 'Debug: Focus on Call Stack View').catch(() => {});
-                                const top = (await ctx.win.locator('.debug-call-stack .monaco-list-row').first().innerText({ timeout: 5000 }).catch(() => '')).replace(/\s+/g, ' ');
+                                const rows = ctx.win.locator('.debug-call-stack .monaco-list-row');
+                                await ctx.waitFor(async () => await rows.count() > 0, 5, 250);
+                                const frames = (await rows.allInnerTexts().catch(() => [])).map(text => text.replace(/\s+/g, ' '));
+                                const top = frames.find(text => /Program\.cs \d+:/.test(text)) ?? frames[0] ?? '';
                                 const line = /Program\.cs (\d+):/.exec(top)?.[1];
-                                ctx.note(`a stop without the exception widget: ${top}`);
+                                ctx.note(`a stop without the exception widget: ${frames.slice(0, 4).join(' | ')}`);
                                 if (THROW_LINES[line]) stop.type = THROW_LINES[line];
                             }
                             seen.push(stop.type);

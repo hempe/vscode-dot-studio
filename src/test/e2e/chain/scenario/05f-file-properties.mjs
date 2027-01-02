@@ -306,7 +306,7 @@ export default {
             expect: recorded(['build-passes', 'data-json-copied', 'shared-json-copied', 'logo-not-copied', 'appsettings-not-copied', 'development-copied']),
         },
         {
-            id: '5.59', title: 'Clean-up: Shop.Core and Shop.Web as the sample has them', budget: 60,
+            id: '5.59', title: 'Clean-up: Shop.Core and Shop.Web as the sample has them', budget: 60, cleanup: '5.50',
             tour: { do: '(the files of 5.50 taken out, the project files as before)', expect: 'Shop.Core shows no data.json.' },
             run: async ctx => {
                 await freshP6(ctx, fresh);

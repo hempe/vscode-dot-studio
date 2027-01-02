@@ -119,9 +119,15 @@ async function rowMenu(ctx, row) {
 }
 /** The ids listed on the Updates tab */
 const updateIds = async manager => (await manager.locator('[role="option"] span[style*="font-weight: 500"]').allInnerTexts()).map(id => id.trim());
-/** Answers a question when one comes (a change that reaches several projects asks; one project does not) */
-async function answerIfAsked(ctx, label, seconds = 5) {
-    const question = await ctx.L.modal(ctx.win, seconds);
+/**
+ * Answers a question when one comes (a change that reaches several projects asks; one project does not): until the question shows or
+ * `done()` (the change is written, which a question would come before). Waiting for the question alone ran its 5 s on every change that
+ * rightly asks nothing (6x in S-feeds.8-.11, 2026-12-30)
+ */
+async function answerIfAsked(ctx, label, done, seconds = 30) {
+    const box = ctx.win.locator('.monaco-dialog-box');
+    await ctx.waitFor(async () => await box.isVisible().catch(() => false) || !!await Promise.resolve().then(done).catch(() => false), seconds, 250);
+    const question = await box.isVisible().catch(() => false) ? await ctx.L.modal(ctx.win, 2) : undefined;
     if (question) await question.press(label);
     return question;
 }
@@ -147,6 +153,9 @@ const v2Config = (address, other) => `<?xml version="1.0" encoding="utf-8"?>\n<c
 const settings = (ctx, values) => writeWhenFree(ctx, '.vscode/settings.json', `${JSON.stringify({ 'shinobi.solutionExplorer.previewSelectedItems': false, ...values }, null, 2)}\n`);
 /** Developer: Reload Window, as the next start of VS Code on the workspace; the Solution Explorer loaded again */
 async function reload(ctx) {
+    return (ctx.phase ?? ((kind, fn) => fn()))('reload', () => reloadUntimed(ctx), { what: 'Developer: Reload Window' });
+}
+async function reloadUntimed(ctx) {
     const { win, L } = ctx;
     await fresh(ctx);
     await L.runCommand(win, 'Developer: Reload Window');
@@ -164,8 +173,12 @@ async function notification(ctx, pattern, seconds = 40) {
     const item = win.locator('.notifications-center .notification-list-item').filter({ hasText: pattern }).first();
     return await item.waitFor({ timeout: 3000 }).then(() => item, () => undefined);
 }
-/** Whether no such notification came within the seconds (toasts watched, then the notification center) */
-async function notAsked(ctx, pattern, seconds = 15) {
+/** Whether no such notification came within the seconds (toasts watched, then the notification center). The callers start it once
+ *  the thing that would ask is over: after reload(), whose tree is drawn once the solution is open, and the offers are made right when it
+ *  opens (solutionSession.ts, before the tree's data); after a build, once the extension logged its end (the failed-build offer is made in
+ *  the same task-end event). 3 s: where the extension asks, the question came within 2 s of the reload or build (S-feeds.14-20,
+ *  2026-12-26); 8 s ran out 6x a run (48 s, 2026-12-30) */
+async function notAsked(ctx, pattern, seconds = 3) {
     const { win, L } = ctx;
     if (await L.waitForToast(win, pattern, seconds)) return false;
     await L.runCommand(win, 'Notifications: Show Notifications');
@@ -175,6 +188,8 @@ async function notAsked(ctx, pattern, seconds = 15) {
     await win.keyboard.press('Escape');
     return found === 0;
 }
+/** How many builds the extension's log says have ended in this window ("[UpToDate] Build of Feeds.slnx ended (exit code 1)") */
+const buildsEnded = async ctx => (await cpmLib()).extensionLog(ctx.ws).filter(line => /\] Build of .* ended \(exit code/.test(line)).length;
 const press = async (item, label) => { await item.getByRole('button', { name: label, exact: true }).click(); };
 /** Deletes what the workspace has but .vscode (and .git, the runner's) */
 async function emptyWorkspace(ctx, names) {
@@ -262,8 +277,12 @@ const OFFERS_AND_ICONS = [
             ctx.record('a-failed-build-asks-to-move-it', !!failed);
             if (failed) await press(failed, 'Not Now');
             await L.runCommand(win, 'Notifications: Clear All Notifications');
+            const ended = await buildsEnded(ctx);
             await L.contextMenu(win, tree, 'Feeds', ['Build']);
-            ctx.record('a-second-failed-build-does-not-ask-again', await notAsked(ctx, FAILED, 60));
+            // the offer comes with the build's end (onDidEndTaskProcess, where the extension also logs "Build of ... ended"): until that
+            // line, then notAsked's short look (20 s after Build ran out each run, 2026-12-30; the first failed build asked within 2 s)
+            const over = await ctx.waitFor(async () => await buildsEnded(ctx) > ended, 120, 500);
+            ctx.record('a-second-failed-build-does-not-ask-again', over && await notAsked(ctx, FAILED), over ? '' : 'the second build did not end within 120 s');
         },
         expect: recorded(['opening-the-solution-asks-to-move-nuget-nuget-config', 'not-now-moves-nothing', 'before-the-move-installed-lists-secret-lib', 'updates-offers-secret-lib-2-0-0',
             'browse-lists-the-feed-and-finds-secret-lib-on-it', 'the-feed-got-the-credentials-of-that-file', 'a-failed-build-asks-to-move-it', 'a-second-failed-build-does-not-ask-again']),
@@ -873,12 +892,12 @@ export default {
                 const newtonsoft = packageRow(manager, 'Newtonsoft.Json');
                 await newtonsoft.waitFor({ timeout: 60000 });
                 await L.contextMenuOn(win, newtonsoft, ['Block Updates']);
-                await answerIfAsked(ctx, 'Block Updates');
+                await answerIfAsked(ctx, 'Block Updates', () => /Include="Newtonsoft\.Json" VersionOverride="\[13\.0\.2\]"/.test(override()));
                 ctx.record('override-csproj-versionoverride-13-0-2', await until(win, async () => /Include="Newtonsoft\.Json" VersionOverride="\[13\.0\.2\]"/.test(override()), 90), override());
                 ctx.record('directory-packages-props-keeps-13-0-1', /Include="Newtonsoft\.Json" Version="13\.0\.1"/.test(read(ctx, 'Directory.Packages.props')), read(ctx, 'Directory.Packages.props'));
                 ctx.record('the-row-gets-a-lock', await until(win, async () => await packageRow(manager, 'Newtonsoft.Json').locator('.codicon-lock').count() > 0, 120));
                 await L.contextMenuOn(win, packageRow(manager, 'Newtonsoft.Json'), ['Allow Updates']);
-                await answerIfAsked(ctx, 'Allow Updates');
+                await answerIfAsked(ctx, 'Allow Updates', () => /Include="Newtonsoft\.Json" VersionOverride="13\.0\.2"/.test(override()));
                 ctx.record('allow-updates-versionoverride-13-0-2-again', await until(win, async () => /Include="Newtonsoft\.Json" VersionOverride="13\.0\.2"/.test(override()), 90), override());
                 await tidy(ctx);
             },
@@ -896,7 +915,7 @@ export default {
                 await openTab(win, manager, 'Installed');
                 await packageRow(manager, 'Polly').waitFor({ timeout: 60000 });
                 await L.contextMenuOn(win, packageRow(manager, 'Polly'), ['Block Updates']);
-                await answerIfAsked(ctx, 'Block Updates');
+                await answerIfAsked(ctx, 'Block Updates', () => /Include="Polly" Version="\[8\.1\.0\]"/.test(read(ctx, 'Packages.Extra.props')));
                 ctx.record('packages-extra-props-imported-version-8-1-0', await until(win, async () => /Include="Polly" Version="\[8\.1\.0\]"/.test(read(ctx, 'Packages.Extra.props')), 90), read(ctx, 'Packages.Extra.props'));
                 ctx.record('and-legacy-cpm-off-its-own-8-0-0', await until(win, async () => /Include="Polly" Version="\[8\.0\.0\]"/.test(read(ctx, 'Legacy/Legacy.csproj')), 90), read(ctx, 'Legacy/Legacy.csproj'));
                 ctx.record('directory-packages-props-gets-no-polly', !/Polly/.test(props()), props());
@@ -949,7 +968,7 @@ export default {
                 await manager.getByText('Select all', { exact: true }).click();
                 await button(manager, 'Update Selected (2)').click();
                 // a central change that reaches projects that were not selected asks first
-                await answerIfAsked(ctx, 'Update All Projects');
+                await answerIfAsked(ctx, 'Update All Projects', () => /Include="Newtonsoft\.Json" Version="13\.0\.2"/.test(props()));
                 ctx.record('newtonsoft-json-13-0-2-in-directory-packages-props', await until(win, async () => /Include="Newtonsoft\.Json" Version="13\.0\.2"/.test(props()), 120), props());
                 ctx.record('polly-8-2-0-in-packages-extra-props', await until(win, async () => /Include="Polly" Version="8\.2\.0"/.test(read(ctx, 'Packages.Extra.props')), 60), read(ctx, 'Packages.Extra.props'));
                 ctx.record('serilog-stays-blocked-at-3-1-1', /Include="Serilog" Version="\[3\.1\.1\]"/.test(props()), props());
@@ -995,13 +1014,13 @@ export default {
                 // the second framework's version shows once the project is evaluated again
                 await until(win, async () => /8\.1\.0/.test(await packageRow(manager, 'Polly').innerText({ timeout: 1000 })), 15);
                 await L.contextMenuOn(win, packageRow(manager, 'Polly'), ['Block Updates']);
-                await answerIfAsked(ctx, 'Block Updates');
+                await answerIfAsked(ctx, 'Block Updates', () => /Version="\[8\.0\.0\]"/.test(legacy()));
                 const frameworkLine = (version) => new RegExp(String.raw`'${app.replace('.', '\\.')}'">\s*<PackageReference Include="Polly" Version="${version}"`);
                 ctx.record('block-updates-each-framework-exact', await until(win, async () => /'net8\.0'">\s*<PackageReference Include="Polly" Version="\[8\.0\.0\]"/.test(legacy()) && frameworkLine('\\[8\\.1\\.0\\]').test(legacy()), 90), legacy());
                 ctx.record('no-error-message', !(await L.toasts(win)).some(t => /Could not change/.test(t)), JSON.stringify(await L.toasts(win)));
                 ctx.record('the-row-gets-a-lock', await until(win, async () => await packageRow(manager, 'Polly').locator('.codicon-lock').count() > 0, 120));
                 await L.contextMenuOn(win, packageRow(manager, 'Polly'), ['Allow Updates']);
-                await answerIfAsked(ctx, 'Allow Updates');
+                await answerIfAsked(ctx, 'Allow Updates', () => /'net8\.0'">\s*<PackageReference Include="Polly" Version="8\.0\.0"/.test(legacy()));
                 ctx.record('allow-updates-8-0-0-and-8-1-0-again', await until(win, async () => /'net8\.0'">\s*<PackageReference Include="Polly" Version="8\.0\.0"/.test(legacy()) && frameworkLine('8\\.1\\.0').test(legacy()), 90), legacy());
                 await tidy(ctx);
             },

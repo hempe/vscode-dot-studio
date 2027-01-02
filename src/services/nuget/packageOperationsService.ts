@@ -3,6 +3,9 @@ import { logger } from '../../core/logger';
 import { PackageInstallOptions, PackageOperationResult } from '../../types/nuget';
 import { reportRejectedInOutput } from './feedAuth';
 import { cliFailureReason, execDotnet } from './dotnetCli';
+import { guardAssetsCaches } from './staleAssetsCache';
+import { SolutionService } from '../solution/solutionService';
+import { pathKey } from '../project/items/projectItems';
 
 const log = logger('PackageOperationsService');
 
@@ -14,6 +17,17 @@ const wasCancelled = (error: unknown) => !!(error as { cancelled?: boolean } | u
  * `dotnet list package` for the manager, the C# server); .NET's message in English, German and Chinese
  */
 const FILE_BUSY = /being used by another process|von einem anderen Prozess verwendet|另一进程使用|另一個處理序使用/;
+/** The projects a restore of `targetPath` restored: the project, or the open solution's projects */
+const restoredProjects = (targetPath: string): string[] => {
+    if (/\.(cs|vb|fs)proj$/i.test(targetPath)) {
+        return [targetPath];
+    }
+    const solution = SolutionService.getActiveSolution();
+    return solution && pathKey(path.normalize(solution.solutionPath)) === pathKey(path.normalize(targetPath))
+        ? [...solution.projects.values()].map(project => project.projectPath)
+        : [];
+};
+
 const fileWasBusy = (error: unknown) => {
     const { message = '', stdout = '', stderr = '' } = (error ?? {}) as { message?: string; stdout?: string; stderr?: string };
     return FILE_BUSY.test(`${message}\n${stdout}\n${stderr}`);
@@ -104,9 +118,15 @@ export class PackageOperationsService {
     /** Restores the packages of a project or solution */
     static async restorePackages(targetPath: string, signal?: AbortSignal): Promise<PackageOperationResult> {
         const args = ['restore', targetPath];
+        const started = Date.now();
         try {
             log.info(`Restoring packages: dotnet ${args.join(' ')}`);
             await execDotnet(args, { timeout: 180000, signal });
+            // We wrote the project files before: the C# server's design-time build may have written an assets cache from the old packages
+            const projects = restoredProjects(targetPath);
+            if (projects.length > 0) {
+                guardAssetsCaches(projects, started);
+            }
             const targetName = path.basename(targetPath);
             log.info(`Successfully restored packages for ${targetName}`);
             return { success: true, message: `Successfully restored packages for ${targetName}`, projectPath: targetPath };

@@ -388,8 +388,11 @@ async function hasDebugPackage(ctx) { return (await names(ctx)).some(name => nam
 async function openTreeConfiguration(ctx) {
     const tree = await ctx.tree();
     await ctx.L.expandPath(ctx.win, tree, ['TreeConfiguration', 'ConfigApp', 'Dependencies', 'Packages']);
-    const icon = ctx.L.rowByName(tree, 'appsettings.json').locator('.expand-icon').first();
-    if (await icon.evaluate(e => e.style.visibility !== 'hidden' && e.style.transform.includes('rotate(0deg)')).catch(() => false)) {
+    const row = ctx.L.rowByName(tree, 'appsettings.json');
+    await row.waitFor({ timeout: 30000 });
+    const icon = row.locator('.expand-icon').first();
+    // a row without a child (Debug) has no expand icon: looked at once, not waited for (evaluate waited its 30 s for it, 2026-12-30)
+    if (await icon.count() > 0 && await icon.evaluate(e => e.style.visibility !== 'hidden' && e.style.transform.includes('rotate(0deg)'), undefined, { timeout: 1000 }).catch(() => false)) {
         await icon.click();
         await ctx.waitFor(async () => await icon.evaluate(e => !e.style.transform.includes('rotate(0deg)'), undefined, { timeout: 1000 }).catch(() => true), 3, 200);
     }

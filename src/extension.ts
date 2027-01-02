@@ -27,6 +27,7 @@ import { registerNewSourceFilesForLanguageServer } from './services/shared/langu
 import { registerNetcoredbgCheck } from './services/debug/run/netcoredbgCheck';
 import { offerLegacyConfigMove } from './services/nuget/legacyConfigOffer';
 import { reportRejectedAfterFailedBuild } from './services/nuget/feedAuth';
+import { watchTerminalPackageCommands } from './services/nuget/terminalPackageCommands';
 import { FrameworkChoice } from './services/project/frameworkChoice';
 import { applyChosenFramework as applyPickedFramework } from './services/code/projectContext';
 import { reportPacked } from './services/build/pack';
@@ -52,6 +53,8 @@ import { registerOpenWithoutFolder } from './services/solution/openWithoutFolder
 import { RUN_DEBUG_TYPE, RunAdapterFactory, RunWithoutDebuggerProvider } from './services/debug/run/runWithoutDebugger';
 import { NotStartableStartupProvider } from './services/debug/notStartable';
 import { stopOrphanedDevServers } from './services/debug/blazor/orphanedDevServer';
+import { stopOrphanedBrowserSessions } from './services/debug/blazor/browserSessionCascade';
+import { BlazorWaitForCSharpProvider } from './services/debug/blazor/csharpDebuggerReady';
 import { ClrArchitectureTrackerFactory, ClrStartupProvider } from './services/debug/clrArchitecture';
 import { STARTUP_PREBUILD_NO_DEBUG } from './services/debug/launch/x64Debug';
 import { Settings } from './services/shared/settings';
@@ -342,6 +345,10 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.debug.registerDebugConfigurationProvider('clr', new ClrStartupProvider({ startupBuild: () => DebugConfigService.startupBuild() })),
         // Stop ends a .NET 11 standalone WebAssembly app debugged by the C# extension (its development server outlived dotnet run, #80)
         stopOrphanedDevServers(),
+        // Stop also ends the browser session of a Blazor WebAssembly F5 once the app's session ended (the C# extension's cascade misses it)
+        stopOrphanedBrowserSessions(),
+        // F5 on a Blazor WebAssembly app right after opening the folder waits until the C# extension has its blazorwasm provider
+        vscode.debug.registerDebugConfigurationProvider('blazorwasm', new BlazorWaitForCSharpProvider()),
         // The refactorings of our server extension: their code loads with the first question for code actions in a C# file
         vscode.languages.registerCodeActionsProvider({ language: 'csharp' }, {
             provideCodeActions: async (document, range, actionContext, token) => (await features.refactorings()).provideCodeActions(document, range, actionContext, token),
@@ -350,6 +357,8 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand(`${ERROR_LIST_COMMAND_PREFIX}copy`, (row?: ErrorListRowContext) => errorList.copy(row)),
         vscode.commands.registerCommand(`${ERROR_LIST_COMMAND_PREFIX}showErrorHelp`, (row?: ErrorListRowContext) => errorList.showErrorHelp(row)),
         vscode.commands.registerCommand(`${ERROR_LIST_COMMAND_PREFIX}goToLocation`, (row?: ErrorListRowContext) => errorList.goToLocation(row)),
+        // A terminal's dotnet add/remove package: the NuGet manager's background dotnet list package waits for it (#226)
+        watchTerminalPackageCommands(vscode.window),
         // Another file nesting mode regroups the files of every project
         vscode.workspace.onDidChangeConfiguration(async event => {
             if (event.affectsConfiguration('shinobi.solutionExplorer.fileNesting')) {

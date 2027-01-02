@@ -31,8 +31,10 @@ CHAIN_SELFTEST=1 PW_DISPLAY=94 PW_BUDGET=30 ./run.sh chain/run.mjs  # the runner
 | `CHAIN_CHECKPOINTS` | where checkpoint tarballs are kept (default `<tmp>/shinobi-chain-checkpoints`) |
 | `CHAIN_OUT` | where `summary.json`, failure screenshots and logs go (default a new `<tmp>/shinobi-chain-out-*`) |
 | `CHAIN_SCENARIO_DIR` | another folder with `scenario/` and `side/` (the runner's own tests of `START=`) |
-| `CHAIN_DOTNET_ROOT` | a .NET SDK that chapter 7 puts first (PATH, DOTNET_ROOT) for VS Code, its terminals and the apps it starts: dotnet watch of a source-built SDK 11 crashes a net10 app (#132), Microsoft's SDK does not, installed with `dotnet-install.sh` into a folder of its own |
+| `CHAIN_DOTNET_ROOT` | a .NET SDK that chapter 7 puts first (PATH, DOTNET_ROOT) for VS Code, its terminals and the apps it starts: dotnet watch of a source-built SDK 11 crashes a net10 app (#132), Microsoft's SDK does not, installed with `dotnet-install.sh` into a folder of its own. Without it on a source-built SDK 11, the dotnet watch steps are XFAIL #132 |
 | `CHAIN_NUGET_PACKAGES` | the packages folder the chapters with a HOME of their own share (default `/var/tmp/shinobi-chain-nuget-packages`, on disk: `/tmp` is often RAM; on Windows the temp folder); never the user's `~/.nuget/packages` |
+| `CHAIN_SHOT_SLOW=10` | a screenshot (`slow-<step>-<n>.png` in `CHAIN_OUT`) of every wait still running after that many seconds: what the window showed while a step stood still |
+| `CHAIN_WARM=1` | prototype, not for CI: a side tour from the same fixture with the same launch options as the one before reuses its VS Code (workspace reset by git, HOME put back, window reloaded; `keep`: no reload). What it cannot reset is said (`WARM-LEAK`) |
 | `UNTIL=4.7` | stop after that step (passed or not; the chapter's checkpoint is not saved): work on one step without running the rest. A step that is not in the run's chapters stops the run before it starts |
 
 On CI: `.github/workflows/chain.yml` runs it for every pull request into master and every push to master, on Linux and Windows, in
@@ -40,13 +42,15 @@ lanes (`lanes.json`, turned into the job matrix by `lanes.mjs`): a start job per
 checkpoint as an artifact, each lane downloads it and runs its chapters in a job of its own (`3,10`, `4,5,6`, `7`, `8`, `9,11`, the
 side tours, and `S-open-vsx-csharp` in a job that installs only the Open VSX C# extension). A new main chapter needs a lane in
 `lanes.json` (`chainLanes.test.ts` fails without one); a new side tour goes to the lane with `rest: true` until the lanes are re-packed.
-Chapter 7's lane sets `PW_TFM=net10.0` (the steps debug a net10.0 app, #132); with another framework the checkpoint key differs, so that
-lane makes chapter 2 itself first. Every other lane runs on the SDK's framework (`appFramework()`), like the checks. On Windows the
+Every lane runs on the SDK's framework (`appFramework()`, net11.0 on CI), like the checks, chapter 7 and the debug lane too (on a machine
+whose runtime 11 netcoredbg can't debug, `appFramework()` takes the newest one below it). The workflows' `tfm` input (`-f tfm=net10.0`)
+sets `PW_TFM` for every job of a run; a lane with a `PW_TFM` of its own in `lanes.json` would make chapter 2 itself first (another
+framework is another checkpoint key). On Windows the
 screen is 1920x1080 (at 1024x768 the Solution Explorer's toolbar hides buttons the steps click). Each lane keeps `CHAIN_OUT` as the
 artifact `chain-<os>-<lane>`; a last job lists the failed assertions per lane and runs `chain:status` over all summaries. By hand
 (`workflow_dispatch`, or from a branch before the file is on master: `gh workflow run playwright.yml --ref <branch> -f checks=chain -f
 os=windows-latest`) it runs the lanes for one system, or with `chapters` (`checks=chain:3,7`, `checks=chain:web`, or several entries
-`checks="chain:start chain:7"`, joined) one job with those. DEVELOPER.md, "CI", has the rest.
+`checks="chain:start chain:7"`, joined) one job with those (one per C# extension when their lanes install different ones, `csharp` in `lanes.json`). DEVELOPER.md, "CI", has the rest.
 
 A run of nothing is no pass: CHAPTERS with a name that is no chapter and no lane fails the plan job (and `run.mjs`) with the valid
 names, `chain` mixed with check files in `checks` fails the list job, and a run in which no assertion passed, failed or showed its known
@@ -76,6 +80,7 @@ export default {
         expect: [{ id: '2.4/excluded-greyed', check: async ctx => ({ ok: true, detail: '...' }) }],
         capture: { file: 'docs/images/show-all-files.png', crop: 'tree', shows: ctx => [/* locators */] },   // optional, see "Captures"
         detour: false,             // true: the workspace goes back to the mark before this step afterwards
+        cleanup: '2.2',            // a clean-up step: the first step of the scene it undoes (see "What happens on a failure")
     }],
 };
 ```
@@ -104,7 +109,7 @@ runner's own:
 | Key | What it does |
 |---|---|
 | `ownHome: true` | a HOME of the run's own (`ownHomeEnv`): the user's NuGet.Config is never read; the packages folder is shared |
-| `locale: 'zh-cn'` | VS Code in that display language (the language pack set up first, `lib/chinese.mjs`) |
+| `locale: 'zh-cn'` | VS Code in that display language, a code of `scripts/languages.js` (the language pack set up first, `lib/language.mjs`) |
 | `install: [ids]` | extensions from the gallery in the run's extensions folder, once |
 | `vsix: true` or a path | the extension installed from a `.vsix` as a user installs it, not the development copy (`true`: the build under test, packed once per run with `vsce package`, about a minute) |
 | `executable: 'env:VSCODIUM_EXECUTABLE'` or a path | another editor built like VS Code (VSCodium) instead of `CODE_EXECUTABLE` / Code - OSS; its CLI (`bin/codium`) installs a `vsix`. Pair `env:<NAME>` with `needs: ['env:<NAME>']` |
@@ -135,7 +140,7 @@ declare fails too (a typo). Plain `expect` entries can stand beside them.
   The slugs `run`, `pose` and `capture` belong to the runner (`2.4/run`: the step ran through within its budget; `2.4/pose` and
   `2.4/capture`: see "Captures").
 - `ctx` (see `runner/steps.mjs`): `win`, `app`, `tree()` (the Solution Explorer frame), `ws`, `at(...path)` (a path in the
-  workspace), `L` (`lib.mjs`), `state` (shared by the chapter's steps), `note(text)`, `waitFor(condition, seconds)`,
+  workspace), `L` (`lib.mjs`), `state` (shared by the chapter's steps), `note(text)`, `waitFor(condition, seconds)`, `pause(ms, why)` (see "Where the time goes"),
   `file(path, expected, seconds)`, `pose(options)` and `hold(seconds)` (see "Captures"), `cue(name)` (see "The tour video"), `record(slug, ok, detail)` (above).
 - Never sleep a fixed time and then assert: wait for the condition with a deadline (`ctx.waitFor`, a locator's `waitFor`). Never read
   a file the extension wrote once: `ctx.file` waits for the expected content (Windows writes files empty first).
@@ -152,6 +157,43 @@ declare fails too (a typo). Plain `expect` entries can stand beside them.
 - A chapter's first steps should not depend on its editors or panels being open: after a restart VS Code starts with the workspace and
   settings of the last mark, and only the chapter's `editors` are reopened.
 
+## Where the time goes
+
+Every run measures where its time goes (`runner/timing.mjs`, on by default, locally and on CI).
+
+**In the log.**
+- Each line ends with ` @<seconds>` since the run started. A long gap between two lines is time nobody reported.
+- `WARN  <step>: locator.waitFor hidden ran into its limit (8000 ms) after 8 s at <chapter line> -> <callee>`: a locator wait or a
+  Playwright action (`innerText`, `click`...) waited its whole timeout. Usually a `.catch(() => {})` swallowed it, so the step passed
+  and only lost time. Fix it where it says: wait only when there is something to wait for, or give the read a short timeout.
+- At the end, `TIMING`: per chapter the step seconds by kind, then the top 15 time sinks. CI writes the same into the job's summary.
+
+**The kinds** (each second of a step counts once, for the outermost wait):
+
+| Kind | What |
+|---|---|
+| `launch` | a VS Code a step starts itself (ownWindow, `L.launch`) |
+| `reload` | Developer: Reload Window and the wait until the tree is back |
+| `pause` | a fixed pause (`waitForTimeout`, `ctx.pause`) outside a polling wait |
+| `poll-ok`, `poll-timeout` | a polling wait (`ctx.waitFor`, `ctx.file`, a locator's `waitFor`, lib's `waitForToast`, `modal`, `quickItems`...) that ended in success, or ran to its limit. A `poll-timeout` is a "nothing happens" check or a miss |
+| `settle` | `settle` and `expandPath`: the tree's quiet waits |
+| `action`, `action-timeout` | Playwright actions and reads; `action-timeout`: one that waited its whole timeout |
+| `csharp` | `csharpSettled`: the C# server loading the solution |
+| `dotnet` | dotnet commands a step runs (`runIn`, `runAt`, `runWith`) |
+| `rest` | none of these: node code, file reads |
+
+The runner's own work between steps: `fixture` (the copy), `launch` (VS Code started), `stop`, `mark` (the commit after a step), `reset`
+(after a failed step or a detour), `restart`, `restore`, `checkpoint`.
+
+**The top sinks** list a call site's waits of one kind summed over the run: seconds, count, kind, the limit in ms, and where (the
+chapter's line, then the helper that waited). `summary.json` has it all under `timing` (per step: `kinds`, `rest` and `sites`).
+
+**Keeping it visible.** `src/test/unit/e2e/chainWaits.test.ts` counts raw `waitForTimeout` calls and swallowed waits
+(`.waitFor(...).catch(() => {})`) per file of the chain and its helpers. Those counts may only go down. New code uses:
+- a wait for the condition (`ctx.waitFor`, a locator's `waitFor`);
+- `absentFor(ctx, present, ms)` from `steps-lib.mjs` for "nothing happens" (default `ABSENT_MS`, 2 s);
+- `ctx.pause(ms, why)` for a pause with nothing to wait for.
+
 ## What happens on a failure
 
 After every step that passes, the workspace is committed and tagged `after-<step>` (the workspace copy is a git repository), and the
@@ -161,6 +203,20 @@ user settings are copied to `.git/chain/after-<step>.settings.json`. When a step
 2. the processes the step started below VS Code are killed (dotnet run, watch, test hosts, terminal shells);
 3. `git reset --hard` and `git clean -fd` to the last mark (not `-x`: `bin` and `obj` stay), the settings written back;
 4. the chapter's `editors` are reopened, and the next step runs.
+
+**A clean-up step** puts the sample back after a scene. It says where its scene began: `cleanup: '<step>'`, the ID of the scene's first
+step (an earlier step of the same chapter). When it fails (or hangs):
+
+- the workspace and settings go to the mark that scene step started from, the state the clean-up aims at, not to the clean-up's own
+  start. That start still has what the clean-up should have removed: a failed 7.8 kept `Contoso.slnLaunch.user` and the "Startup"
+  profile, and 7.41-7.44 failed after it;
+- the processes started below VS Code since the scene's first step are killed;
+- the `RESET` line says so (`RESET to after-7.2 (a clean-up: the state before 7.3)`), and the next reset goes back there too.
+
+What a reset cannot do: build outputs (`bin`, `obj`) are not part of a mark, so a clean-up's "built again" or "restored" is left to the
+steps after it; servers the step code started itself (feeds, proxies) are not below VS Code. Every step titled "Clean-up" names its
+scene, except those that only close views (6.5, 7.16, 7.22) or stop such servers; the unit test (`chainRunner.test.ts`) checks the main
+chapters. A detour and `cleanup` exclude each other.
 
 A step that used up its budget while the window no longer answers (a hang), or a VS Code that closed or crashed, is a restart: VS Code
 is stopped and killed with its process tree, the workspace reset to the last mark, VS Code started again with the mark's settings.
@@ -311,8 +367,8 @@ runs in its lane `configurations`. A side tour for a project whose evaluation fa
 The run and debug checks (migration package P8) continue chapter 7 in `scenario/07b-status-bar.mjs` (the startup project in the status
 bar, a class library as startup project), `scenario/07c-startup-tab.mjs` (Configure Startup Projects through the tab, shared profiles),
 `scenario/07d-f5-web.mjs` (F5 on a web project with its launch profile) and `scenario/07e-attach.mjs` (Attach to Process). Their side
-tours need other C# extensions or starts of their own, so they run in two lanes: `debug` (Microsoft's C# extension and the Open VSX one,
-`PW_TFM=net10.0`) has `side/debug-console.mjs` (S-debug-console, where the console goes with vsdbg), `side/exceptions-vsdbg.mjs`
+tours need other C# extensions or starts of their own, so they run in two lanes: `debug` (Microsoft's C# extension and the Open VSX one)
+has `side/debug-console.mjs` (S-debug-console, where the console goes with vsdbg), `side/exceptions-vsdbg.mjs`
 (S-exceptions-vsdbg, Exception Settings with vsdbg), `side/blazor.mjs` (S-blazor, Blazor WebAssembly debugging in the browser),
 `side/startup-profiles.mjs` (S-startup-profiles, several startup projects; Linux only, as the old check), `side/inline-values.mjs`
 (S-inline-values) and `side/dotnet-watch.mjs` (S-dotnet-watch, Hot Reload without the C# extension); vsdbg runs only in Microsoft's VS
@@ -486,9 +542,13 @@ check's own extra files, then one step per part of the old check. `side/refactor
 server's own entries only. Chapter 9 took check-code-cleanup.mjs (9.27-9.39),
 check-refactorings-load.mjs (9.40), check-rename-symbol-file.mjs (9.41) and check-refactor-real-solution.mjs's Contoso part (9.42).
 
-`side/chinese.mjs` (S-chinese) starts VS Code in Chinese (`launch.locale: 'zh-cn'`: the language pack MS-CEINTL.vscode-language-pack-zh-hans
-in the run's extensions folder, VS Code started once to register it, `lib/chinese.mjs`) and walks check-chinese.mjs's parts and the
-interface half of check-refactorings-chinese.mjs, the expected texts read from the Chinese files by their keys. `side/microsoft-csharp.mjs`
+The language tours, one per language of `scripts/languages.js` (`side/chinese.mjs` S-chinese, `side/german.mjs` S-german, `side/spanish.mjs` S-spanish, `side/portuguese.mjs` S-portuguese), are one
+tour (`language-tour.mjs`, `languageTour(code)`) that starts VS Code in that language (`launch.locale`: its language pack, for Chinese
+MS-CEINTL.vscode-language-pack-zh-hans, in the run's extensions folder, VS Code started once to register it, `lib/language.mjs`) and walks
+check-chinese.mjs's parts and the interface half of check-refactorings-chinese.mjs, the expected texts read from the language's files by
+their keys (a text left English fails, except the language's `sameAsEnglish`). `PW_LANG_SHOTS=<folder>` keeps a screenshot of each screen
+for a person who reads the language. A new language adds its file in `side/` and its tour to the `languages` lane (`i18nCoverage.test.ts`
+checks both). `side/microsoft-csharp.mjs`
 (S-microsoft-csharp) and `side/open-vsx-csharp.mjs` (S-open-vsx-csharp) are one tour (`csharp-tour.mjs`) with one C# extension each:
 the solution loads, the Error List is live for open files (lib-error-list-live.mjs's first half), the enhanced refactorings load into the
 server. Locally Microsoft's C# extension comes from `PW_MS_EXTENSIONS` (a folder with ms-dotnettools.csharp and its runtime extension)
@@ -578,6 +638,10 @@ on branch `docs/2.0-chain-migration-plan`), each on its own branch `test/1.9-cha
 - **A whole step that fails on a system for such a bug** (F5 under the Open VSX debugger on macOS, #192): `knownIssue: { on: ['macos'],
   issue: 192, why: '<what fails>' }` on the step. There its failures, and what did not run because the step failed, are XFAIL "#<issue>
   <why>: <detail>"; passes stay passes; the runner still resets after the step. Elsewhere it changes nothing.
+- **A bug of one kind of .NET, not of a system**: `when: () => <boolean>` on the step's `knownIssue` as well; the mark applies only where
+  it says true. The bugs of a source-built .NET SDK 11 (a Linux distribution's package) use `lib/sdk.mjs`: dotnet watch of a net10 app
+  (#132, `WATCH_SOURCE_BUILT` in `helpers/p8.mjs` on 7.13, 7.18, 7.19 and the S-dotnet-watch steps that run the app) and the language
+  server's source generators on net11 (#221, `generatorsNotLoaded221` in 3.23, 3.25 and 3.27). With Microsoft's SDK those steps count for real.
 
 ## Migrating a check: chain:status and chain:port
 

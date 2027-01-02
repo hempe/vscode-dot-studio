@@ -33,10 +33,12 @@ export function logText(ws, namePart, { latest = false } = {}) {
 /** Waits until the C# language server of this start of VS Code has loaded the solution (its log says so); true when it did */
 export async function waitForCSharp(ws, win, seconds = 240) {
     for (let i = 0; i < seconds; i++) {
-        // the server logs in the display language: "Completed (re)load of all projects", in Chinese "已在 ... 内完成 ... 个项目的(重新)加载".
+        // the server logs in the display language: "Completed (re)load of all projects", in Chinese "已在 ... 内完成 ... 个项目的(重新)加载",
+        // German "(Neu-)Laden von ... abgeschlossen", Spanish "Carga completada (re)de", Brazilian Portuguese "(Re)carregamento concluído"
+        // (Microsoft.CodeAnalysis.LanguageServer.resources.dll of each language).
         // Only this start's log: a start before in the same profile (chinese() starts VS Code once to register the language pack, the
         // second start of check-refactorings-chinese.mjs) has the line already, and the check went on before the server had loaded
-        if (/Completed \(re\)load|项目的\(重新\)加载/.test(logText(ws, 'C#', { latest: true }))) return true;
+        if (/Completed \(re\)load|项目的\(重新\)加载|\(Neu-\)Laden von .* abgeschlossen|Carga completada \(re\)de|\(Re\)carregamento concluído/.test(logText(ws, 'C#', { latest: true }))) return true;
         await win.waitForTimeout(1000);
     }
     return false;
@@ -81,28 +83,47 @@ export async function cursorAt(win, ws, path, needle, offset = 0) {
     if (line < 0) throw new Error(`${needle} is not in ${path}`);
     const column = lines[line].indexOf(needle) + offset + 1;
     const name = path.split('/').pop();
-    const activeTab = win.locator('.editor-group-container.active .tab.active .label-name').first();
+    const activeTab = win.locator('.editor-group-container.active .tab.active .label-name');
     // Until the file's tab is the active one: a Quick Open that something closed again (the Solution Explorer's location applied at
     // startup did, #67) opened no editor, and the check then pressed Ctrl+. on nothing (check-refactorings-chinese.mjs in run 50408482202)
     let opened = false;
-    for (let attempt = 0; attempt < 3 && !opened; attempt++) {
+    // A file written a moment ago is not in Quick Open's file search yet ("No matching results"): that is seen at once (its only row is
+    // no file) and Quick Open opened again, which searches again. It used to wait 15 s for the row and then 20 s for a tab after an Enter
+    // on that message (S-spanish.13, S-portuguese.13: about 35 s each, 2026-12-30); the second opening found the file.
+    const fileRows = win.locator('.quick-input-widget .monaco-list-row .monaco-icon-label.file-icon');
+    for (let attempt = 0; attempt < 8 && !opened; attempt++) {
         await win.keyboard.press('Escape');
+        if (attempt > 0) await win.waitForTimeout(1000); // the pause between two searches: a retry, not an assertion
         await win.keyboard.press('Control+p');
         await win.locator('.quick-input-widget').waitFor({ state: 'visible', timeout: 8000 });
         await win.keyboard.type(path.split('/').slice(-2).join('/'));
         // Enter once the file's row is the selected one (the search can take longer after a start, check-refactorings-chinese.mjs once
         // pressed Enter on no rows). Not just once a row has its name: the recently opened files are listed before the typed text is
         // searched, and Enter then opened the one at the top (Animal.cs for Dog.cs, check-refactor-use-base-type in run 50481418173)
-        const selected = win.locator('.quick-input-widget .monaco-list-row.focused .label-name').first();
-        for (let i = 0; i < 60; i++) {
-            if ((await selected.innerText({ timeout: 500 }).catch(() => '')).trim() === name) break;
-            await win.waitForTimeout(250);
-        }
+        // Both polls read what is there now (allInnerTexts does not wait): innerText with a timeout waited its 1 s on every look while
+        // no tab was active yet (11.25 and the language tours: 20-40 times a run, 2026-12-30). Rows but none of them a file: Quick Open's
+        // "No matching results" for a file written a moment ago, which it never refreshes: after 2 s of that, open it again
+        const selected = win.locator('.quick-input-widget .monaco-list-row.focused .label-name');
+        const isNow = async locator => (await locator.allInnerTexts().catch(() => [])).some(text => text.trim() === name);
+        // one polling loop for both waits below: true once `done` says so, false at the deadline
+        const poll = async (done, ms = 15000) => {
+            for (const deadline = Date.now() + ms; Date.now() < deadline;) {
+                if (await done()) return true;
+                await win.waitForTimeout(100);
+            }
+            return false;
+        };
+        let found = false, noFile = 0;
+        await poll(async () => {
+            found = await isNow(selected);
+            if (found) return true;
+            const rows = await win.locator('.quick-input-widget .monaco-list-row').count().catch(() => 0);
+            noFile = rows > 0 && await fileRows.count().catch(() => 0) === 0 ? noFile + 1 : 0;
+            return noFile >= 20;
+        });
+        if (!found) { console.log(`      Ctrl+P did not list ${path} (attempt ${attempt + 1})`); continue; }
         await win.keyboard.press('Enter');
-        for (let i = 0; i < 20 && !opened; i++) {
-            opened = (await activeTab.innerText({ timeout: 1000 }).catch(() => '')).trim() === name;
-            if (!opened) await win.waitForTimeout(250);
-        }
+        opened = await poll(() => isNow(activeTab));
         if (!opened) console.log(`      Ctrl+P did not open ${path} (attempt ${attempt + 1})`);
     }
     if (!opened) throw new Error(`Ctrl+P did not open ${path}`);

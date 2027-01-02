@@ -1,0 +1,10 @@
+2027-01-01T15:32:52.7702585Z 
+2027-01-01T15:32:52.7703541Z > dotnet-studio@0.0.1 test:server-extension
+2027-01-01T15:32:52.7704438Z > dotnet test server-extension/Shinobi.Refactorings.Tests --nologo -v q
+2027-01-01T15:32:52.7704908Z 
+2027-01-01T15:33:09.8887905Z Test run for /w/server-extension/Shinobi.Refactorings.Tests/bin/Debug/net10.0/Shinobi.Refactorings.Tests.dll (.NETCoreApp,Version=v10.0)
+2027-01-01T15:33:10.7348010Z A total of 1 test files matched the specified pattern.
+2027-01-01T15:33:24.6088472Z 
+2027-01-01T15:33:24.6133035Z Passed!  - Failed:     0, Passed:   209, Skipped:     0, Total:   209, Duration: 10 s - Shinobi.Refactorings.Tests.dll (net10.0)
+2027-01-01T15:33:25.1174771Z ##[group]Run npm run build
+2027-01-01T15:33:25.1175099Z npm run build

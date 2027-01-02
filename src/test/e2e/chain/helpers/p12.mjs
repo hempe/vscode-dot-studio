@@ -94,9 +94,14 @@ export async function unavailableWarning(ctx, { warning, report, full, serverOwn
         await centre.first().getByRole('button', { name: report }).click();
         // Report Issue... (shinobi.reportIssue): the home folder question (when the report names it), then the report to review in an
         // editor; its Open Issue on GitHub opens the address (lib-refactor's sendReviewedReport, recorded: without it nothing opens)
-        const home = await L.modal(win, 30);
+        // The question comes before the review message, so until one of the two shows: waiting 30 s for a question that the report
+        // without the home folder never brings ran out in S-chinese-unavailable.2 and S-refactorings-unavailable.2 (2026-12-30)
+        const reviewText = /Review the report in the editor|请在编辑器中检查报告/;
+        await ctx.waitFor(async () => await win.locator('.monaco-dialog-box').isVisible().catch(() => false)
+            || await win.locator('.notification-toast').filter({ hasText: reviewText }).count() > 0, 30, 250);
+        const home = await win.locator('.monaco-dialog-box').isVisible().catch(() => false) ? await L.modal(win, 2) : undefined;
         if (home) await home.press(home.buttons.find(label => label.includes('~')) ?? 'Replace with ~');
-        const review = await L.waitForToast(win, /Review the report in the editor|请在编辑器中检查报告/, 30);
+        const review = await L.waitForToast(win, reviewText, 30);
         if (review) {
             await review.hover();
             await review.getByRole('button', { name: /^(Open Issue on GitHub|在 GitHub 上打开问题)$/ }).click();

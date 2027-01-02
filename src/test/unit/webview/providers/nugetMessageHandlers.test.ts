@@ -29,10 +29,11 @@ vi.mock('../../../../services/nuget/sourceManagement', async () => ({
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { SolutionService } from '../../../../services/solution/solutionService';
+import { PackageBrowseService } from '../../../../services/nuget/packageBrowseService';
 import { NuGetManagerService } from '../../../../services/nuget/nugetManagerService';
 import { changePackageVersions, consolidatePackages, uninstallPackages } from '../../../../services/nuget/centralPackageOperations';
 import {
-    cancelOperation, ensureActiveSolution, getNuGetData, getPackageIcon, getPackageReadme, handleBulkConsolidatePackages, handleBulkUpdatePackages,
+    cancelOperation, ensureActiveSolution, getNuGetData, getPackageDetails, getPackageIcon, getPackageReadme, handleBulkConsolidatePackages, handleBulkUpdatePackages,
     handleGetConsolidatePackages, handleInstallPackage, handleSearchPackages, handleSources, handleUninstallPackage,
 } from '../../../../webview/providers/nuget/nugetMessageHandlers';
 
@@ -494,6 +495,26 @@ describe('package icon and README', () => {
 
         expect(sent('packageIcon').map(message => message.payload.iconUri)).toEqual([null, null]);
         expect(sent('packageReadme').map(message => message.payload.readmeUrl)).toEqual([null, null]);
+    });
+});
+
+describe('the details of one package (#224)', () => {
+    it('sends the feeds\' fields of the package, or null when no feed has it or the lookup fails', async () => {
+        const lookup = vi.spyOn(PackageBrowseService, 'getPackageDetails')
+            .mockResolvedValueOnce({ id: 'Serilog', currentVersion: '4.0.0', description: 'Logging', authors: ['Serilog'], sourceName: 'nuget.org', versions: ['4.0.0'] } as any)
+            .mockResolvedValueOnce(null)
+            .mockRejectedValueOnce(new Error('feed down'));
+        await getPackageDetails('Serilog', webview as any);
+        await getPackageDetails('Nope', webview as any);
+        await getPackageDetails('Down', webview as any);
+
+        expect(lookup).toHaveBeenCalledWith('Serilog');
+        expect(sent('packageDetails').map(message => message.payload)).toEqual([
+            { packageId: 'Serilog', details: { description: 'Logging', authors: ['Serilog'], sourceName: 'nuget.org', versions: ['4.0.0'] } },
+            { packageId: 'Nope', details: null },
+            { packageId: 'Down', details: null },
+        ]);
+        lookup.mockRestore();
     });
 });
 
