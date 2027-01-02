@@ -187,10 +187,19 @@ function debugging(win, folder) {
         const pausedRow = now.stack.find(row => /paused on breakpoint/i.test(row)) ?? 'not on screen';
         const inServer = now.stack.some(row => /^(\.NET Application Server|Main Thread|Thread\b|<No name>).*paused/i.test(row));
         console.log(`      ${label}: ${JSON.stringify({ ...now, stack: now.stack.slice(0, 6) })}`);
+        let consoles = {};
         if (!stopped) {
             await screenshotFailure(win);
-            console.log(`      debug console: ${JSON.stringify(await debugConsole())}`);
+            consoles = await debugConsole();
+            console.log(`      debug console: ${JSON.stringify(consoles)}`);
             console.log(`      processes: ${appProcesses()}`);
+        }
+        // Known (#232): with Microsoft's C# extension on Windows, its Wasm debugger's session sometimes ends by itself before the browser
+        // connects ("The program 'WasmApp.dll' has exited with code 0"), and the extension ends the app with it
+        const wasmEnded = !stopped && where === 'browser' && (consoles['Wasm Managed Debugger'] ?? []).some(row => /The program '[^']*' has exited with code 0\b/.test(row));
+        if (wasmEnded) {
+            console.log(`XFAIL ${label}: stops in ${file} at line ${line} (known issue #232: the C# extension's Wasm debugger ended by itself before the browser connected)`);
+            return false;
         }
         check(`${label}: stops in ${file} at line ${line}`, stopped, browserFailed || JSON.stringify(now));
         if (stopped) check(`${label}: in the ${where}'s code (${pausedRow})`, where === 'server' ? inServer : !inServer, JSON.stringify(now.stack));

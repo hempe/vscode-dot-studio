@@ -362,7 +362,9 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
         await win.keyboard.press('F9');
         await checkEventually('a breakpoint is set', () => win.locator('.codicon-debug-breakpoint').count(), n => n > 0);
 
-        await win.keyboard.press('F5');
+        // By the command, not the F5 key: on the Windows runner the key once did nothing at all (no build, no session, no dialog; the
+        // editor had the focus, run 53303742597). What is checked here is our Startup entry under netcoredbg, not VSCodium's keys
+        await runCommand(win, 'Debug: Start Debugging');
         const toolbar = win.locator('.debug-toolbar');
         // The build (preLaunchTask) and the start under the debugger. The launch profile http says appPort (a free one, see above); without
         // it ASP.NET Core takes :5000. Asked for a static file, which does not reach the breakpoint.
@@ -393,7 +395,7 @@ await inWindow('with muhammad-sammy.csharp', ws.folder, {}, async win => {
         check('netcoredbg stops at the breakpoint in Index.cshtml.cs when the page is asked for', atBreakpoint, `stopped ${stopped}, tab ${tab}${atBreakpoint ? '' : `\n${await elsewhere()}`}`);
         await win.waitForTimeout(2000); // deliberate: the request must NOT be answered while stopped; an answer would come within this
         check('the request waits at the breakpoint', !answered);
-        await win.keyboard.press('F5');
+        await runCommand(win, 'Debug: Continue');
         check('after Continue the page answers 200', await request === 200, String(await request));
         await win.keyboard.press('Shift+F5');
         let gone = false;
