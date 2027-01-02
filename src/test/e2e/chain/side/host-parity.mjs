@@ -75,6 +75,21 @@ public static class Faults
 }
 `;
 const L_JOIN = 21;
+// a Razor component of Shop.Web, prerendered by Index.cshtml: a .razor breakpoint on the server (Contoso's other .razor files are Blazor
+// WebAssembly, whose code runs in the browser)
+const HELLO = 'src/Shop.Web/Pages/Hello.razor';
+const HELLO_TEXT = `<p class="hello">@Greeting()</p>
+
+@code {
+    private string Greeting()
+    {
+        var text = "Hello from Razor";
+        return text;
+    }
+}
+`;
+const L_HELLO = 6;
+const L_INDEX_H1 = 8;
 const ENDPOINTS = `app.MapGet("/api/fail/{kind}", (string kind) => Faults.Throw(kind));
 app.MapGet("/api/join", () => Faults.Join(["a", "b"]));
 
@@ -130,6 +145,16 @@ async function suggestAfter(ctx, path, needle, text, pattern, seconds = 40) {
     }, seconds, 500);
     await win.keyboard.press('Escape');
     return labels;
+}
+
+/** The C# project context of the active editor, from the language status hover (the `{}` item in the status bar) */
+async function languageStatus(ctx) {
+    const win = ctx.win;
+    await win.locator('.statusbar-item[id*="languageStatus"]').first().hover().catch(() => {});
+    await win.locator('.hover-language-status').first().waitFor({ timeout: 5000 }).catch(() => {});
+    const text = (await win.locator('.hover-language-status').allInnerTexts().catch(() => [])).join(' | ').replace(/\s+/g, ' ');
+    await win.mouse.move(800, 300);
+    return text;
 }
 
 /** Reverts the active editor (its unsaved changes gone) */
@@ -233,6 +258,8 @@ export default {
                 writeFileSync(ctx.at(QUOTE), QUOTE_TEXT);
                 writeFileSync(ctx.at(FAULTS), FAULTS_TEXT);
                 writeFileSync(ctx.at(API_PROGRAM), read(ctx, API_PROGRAM).replace('app.Run();', ENDPOINTS));
+                writeFileSync(ctx.at(HELLO), HELLO_TEXT);
+                writeFileSync(ctx.at(INDEX), read(ctx, INDEX).replace(/<\/div>\s*$/, '</div>\n<component type="typeof(Shop.Web.Pages.Hello)" render-mode="Static" />\n'));
                 const build = await runOutside('dotnet', ['build', 'Contoso.slnx', '-nologo', '-v', 'q'], { cwd: ctx.ws.folder, seconds: 480 });
                 ctx.record('built', build.code === 0, build.out.slice(-1500));
                 const { readdirSync } = await import('node:fs');
@@ -244,8 +271,8 @@ export default {
             expect: recorded(['built', 'only-the-host', 'server-loaded']),
         },
         {
-            id: `${ID}.2`, title: 'Go to Definition (F12) opens Quote.cs at For; Peek Definition (Alt+F12) shows BulkDiscount in a peek', budget: 180,
-            tour: { do: 'In Shop.Api\'s Program.cs: **F12** on `Quote.For`; **Alt+F12** on `BulkDiscount`.', expect: 'Quote.cs opens; a peek shows BulkDiscount.cs.', doc: 'docs/README.md' },
+            id: `${ID}.2`, title: 'Go to Definition (F12) opens Quote.cs at For; Peek Definition shows BulkDiscount in a peek', budget: 180,
+            tour: { do: 'In Shop.Api\'s Program.cs: **F12** on `Quote.For`; **Peek Definition** on `BulkDiscount`.', expect: 'Quote.cs opens; a peek shows BulkDiscount.cs.', doc: 'docs/README.md' },
             run: async ctx => {
                 const { win } = ctx;
                 await fresh(ctx);
@@ -257,7 +284,8 @@ export default {
                 }, 60, 1000);
                 ctx.record('definition', tab === 'Quote.cs' && await statusLine(ctx) === 10, `${tab} line ${await statusLine(ctx)}`);
                 await on(ctx, API_PROGRAM, 'AddSingleton<IDiscount, BulkDiscount>', 'BulkDiscount');
-                await win.keyboard.press('Alt+F12');
+                // Peek Definition: Alt+F12 on Windows and macOS, Ctrl+Shift+F10 on Linux; the palette on every system
+                await ctx.L.runCommand(win, 'Peek Definition');
                 const peek = win.locator('.peekview-widget');
                 const shown = await peek.first().waitFor({ timeout: 20000 }).then(() => true, () => false);
                 const title = (await peek.locator('.peekview-title').first().innerText().catch(() => '')).replace(/\s+/g, ' ');
@@ -459,14 +487,14 @@ export default {
                     await ctx.waitFor(async () => (await win.locator('.tabs-container .tab.dirty').count()) > 0, 30, 300);
                     await ctx.L.runCommand(win, 'File: Save All Files');
                 } else message = (await win.locator('.monaco-editor .message-widget, .notifications-toasts').allInnerTexts().catch(() => [])).join(' | ');
-                const result = await ctx.file(PRODUCTS_RAZOR, text => (text.match(/\brows\b/g) ?? []).length >= 4 && !/\bproducts\b(?!\.json)/.test(text.replace(/sample-data\/products\.json/, '')), 30);
+                const result = await ctx.file(PRODUCTS_RAZOR, text => (text.match(/\brows\b/g) ?? []).length >= 4 && !/\bproducts\b/.test(text.replace(/sample-data\/products\.json|@page "\/products"/g, '')), 30);
                 ctx.record('renamed', offered && result.ok, `${offered ? '' : `no rename box ${message}`} ${result.text?.slice(0, 600)}`);
             },
             expect: recorded(['renamed']),
         },
         {
-            id: `${ID}.13`, title: 'Format Document (Shift+Alt+F) indents a messy file; format on type spaces a typed statement on ;', budget: 180, detour: true,
-            tour: { do: 'Open Messy.cs; **Shift+Alt+F**; with `editor.formatOnType` type `var x=1+2;`.', expect: 'The class body indented by 4 spaces; the typed line becomes var x = 1 + 2;', doc: 'docs/README.md' },
+            id: `${ID}.13`, title: 'Format Document indents a messy file; format on type spaces a typed statement on ;', budget: 180, detour: true,
+            tour: { do: 'Open Messy.cs; **Format Document**; with `editor.formatOnType` type `var x=1+2;`.', expect: 'The class body indented by 4 spaces; the typed line becomes var x = 1 + 2;', doc: 'docs/README.md' },
             run: async ctx => {
                 const { win } = ctx;
                 const path = 'src/Shop.Core/Messy.cs';
@@ -475,8 +503,9 @@ export default {
                 await fresh(ctx);
                 await at(ctx, path, 'return x+1;', 0);
                 let formatted = { ok: false };
+                // Format Document: Shift+Alt+F on Windows and macOS, Ctrl+Shift+I on Linux; the palette on every system
                 await ctx.waitFor(async () => {
-                    await ctx.win.keyboard.press('Shift+Alt+f');
+                    await ctx.L.runCommand(win, 'Format Document');
                     return /\n {4}public int A\(int x\)\n {4}\{\n {8}return x \+ 1;\n {4}\}/.test(await lines(ctx));
                 }, 60, 2000);
                 await win.keyboard.press('Control+s');
@@ -492,20 +521,23 @@ export default {
             expect: recorded(['document', 'on-type']),
         },
         {
-            id: `${ID}.14`, title: 'Organize Imports (Shift+Alt+O) sorts the usings (System first) and removes the unused one', budget: 150, detour: true,
-            tour: { do: 'Open Usings.cs; **Shift+Alt+O**.', expect: 'using System; using System.Text; sorted; the unused System.Net gone.', doc: 'docs/README.md' },
+            id: `${ID}.14`, title: 'Organize Imports sorts the usings (System first) and removes the unused one', budget: 150, detour: true,
+            tour: { do: 'Open Usings.cs; **Organize Imports** (Shift+Alt+O).', expect: 'using System; using System.Text; sorted; the unused System.Net gone.', doc: 'docs/README.md' },
             run: async ctx => {
                 const path = 'src/Shop.Core/Usings.cs';
                 writeFileSync(ctx.at(path), 'using System.Text;\nusing System.Net;\nusing System;\n\nnamespace Shop.Core;\n\npublic class Usings\n{\n    public string A() => new StringBuilder().Append(Math.Abs(-1)).ToString();\n}\n');
                 await fresh(ctx);
                 await at(ctx, path, 'public class Usings', 0);
+                let message = '';
                 await ctx.waitFor(async () => {
-                    await ctx.win.keyboard.press('Shift+Alt+o');
+                    await ctx.L.runCommand(ctx.win, 'Organize Imports');
+                    message = (await ctx.win.locator('.monaco-editor .message-widget, .notification-toast').allInnerTexts().catch(() => [])).join(' | ');
                     return /using System;\s*using System\.(Net|Text);/.test(await lines(ctx));
                 }, 60, 2000);
+                ctx.note(`Organize Imports: ${message}`);
                 await ctx.win.keyboard.press('Control+s');
                 const result = await ctx.file(path, text => /^using System;\r?\nusing System\.(Net;\r?\nusing System\.)?Text;/.test(text), 20);
-                ctx.record('sorted', result.ok, result.text);
+                ctx.record('sorted', result.ok, `${message} | ${result.text}`);
                 ctx.record('unused-removed', result.ok && !/System\.Net/.test(result.text), result.text);
             },
             expect: recorded(['sorted', 'unused-removed']),
@@ -523,7 +555,14 @@ export default {
                     return await ctx.waitFor(async () => /\.g\.cs$/.test(tab = await activeTab(ctx)), 5, 200);
                 }, 60, 1000);
                 const text = await lines(ctx);
-                ctx.record('generated-file', /DescribeAttribute\.g\.cs/.test(tab) && /class DescribeAttribute/.test(text), `${tab}: ${text.slice(0, 200)}`);
+                let why = '';
+                if (!/\.g\.cs$/.test(tab)) {
+                    // what Peek Definition says instead (a peek with the file, or "No definition found")
+                    await ctx.L.runCommand(win, 'Peek Definition');
+                    await ctx.waitFor(async () => (why = (await win.locator('.peekview-widget, .monaco-editor .message-widget').allInnerTexts().catch(() => [])).join(' | ').replace(/\s+/g, ' ')) !== '', 15, 500);
+                    await win.keyboard.press('Escape');
+                }
+                ctx.record('generated-file', /DescribeAttribute\.g\.cs/.test(tab) && /class DescribeAttribute/.test(text), `${tab}: ${text.slice(0, 200)} | peek: ${why.slice(0, 400)}`);
                 const hover = await (async () => { await on(ctx, PRODUCT, 'public partial class Product', 'Product'); return hoverAt(ctx, /Product/); })();
                 ctx.note(hover);
             },
@@ -571,25 +610,28 @@ export default {
             expect: recorded(['live-error', 'gone-after-undo']),
         },
         {
-            id: `${ID}.18`, title: 'Project context of a multi-targeted project: Select Framework net8.0 makes the #if NET8_0 region active in Shop.Core', budget: 420, detour: true,
+            id: `${ID}.18`, title: 'Project context of a multi-targeted project: Select Framework net8.0 switches the editor of a Shop.Core file to net8.0 (its #if NET8_0 branch active)', budget: 420, detour: true,
             tour: { do: 'Shop.Core targets net10.0 and net8.0; open Ctx.cs; **.NET: Select Framework** > net8.0.', expect: 'The context says net8.0; the #if NET8_0 line is no longer grey, the #else line is.', doc: 'docs/configuration-manager.md' },
             run: async ctx => {
                 const { win } = ctx;
                 const core = 'src/Shop.Core/Shop.Core.csproj';
                 writeFileSync(ctx.at(core), read(ctx, core).replace(/<TargetFramework>([^<]+)<\/TargetFramework>/, '<TargetFrameworks>$1;net8.0</TargetFrameworks>'));
-                writeFileSync(ctx.at('src/Shop.Core/Ctx.cs'), 'namespace Shop.Core;\n\npublic static class Ctx\n{\n#if NET8_0\n    public const string Which = "ctx framework region";\n#else\n    public const string Which = "ctx modern region";\n#endif\n}\n');
+                // only the net8.0 branch has an error: the squiggle shows which context the editor is in
+                writeFileSync(ctx.at('src/Shop.Core/Ctx.cs'), 'namespace Shop.Core;\n\npublic static class Ctx\n{\n#if NET8_0\n    public const int Which = "ctx framework region";\n#else\n    public const string Which = "ctx modern region";\n#endif\n}\n');
                 const restore = await runOutside('dotnet', ['restore', core, '-nologo', '-v', 'q'], { cwd: ctx.ws.folder, seconds: 240 });
                 if (restore.code !== 0) ctx.note(`restore: ${restore.out.slice(-500)}`);
                 await fresh(ctx);
                 await quickOpen(ctx, 'src/Shop.Core/Ctx.cs');
                 const colour = needle => win.locator('.editor-group-container.active .view-lines .view-line').evaluateAll((all, n) => {
-                    const line = all.find(l => (l.textContent ?? '').replace(/ /g, ' ').includes(n));
+                    const line = all.find(l => (l.textContent ?? '').replace(/\u00a0/g, ' ').includes(n));
                     const span = line && [...line.querySelectorAll('span span')].find(s => (s.textContent ?? '').includes('region'));
                     return span ? getComputedStyle(span).color : undefined;
                 }, needle).catch(() => undefined);
-                const regions = async () => ({ framework: await colour('ctx framework region'), modern: await colour('ctx modern region') });
+                const squiggles = () => win.locator('.editor-group-container.active .monaco-editor .squiggly-error').count().catch(() => 0);
+                const state = async () => ({ framework: await colour('ctx framework region'), modern: await colour('ctx modern region'), errors: await squiggles(), context: await languageStatus(ctx) });
                 let before = {};
-                await ctx.waitFor(async () => { before = await regions(); return before.framework && before.modern && before.framework !== before.modern; }, 120, 1000);
+                // the server has loaded both frameworks of Shop.Core: the language status names the context
+                await ctx.waitFor(async () => /Shop\.Core/.test((before = await state()).context), 120, 1000);
                 ctx.state.before = before;
                 await ctx.L.runCommand(win, '.NET: Select Framework');
                 const items = await ctx.L.quickItems(win);
@@ -597,10 +639,228 @@ export default {
                 await ctx.L.pickQuick(win, /^net8\.0/);
                 await quickOpen(ctx, 'src/Shop.Core/Ctx.cs');
                 let after = {};
-                const swapped = await ctx.waitFor(async () => { after = await regions(); return after.framework === before.modern && after.modern === before.framework; }, 60, 1000);
-                ctx.record('regions-swap', !!before.framework && swapped, `${json(before)} -> ${json(after)}`);
+                const switched = await ctx.waitFor(async () => /net8\.0/.test((after = await state()).context), 60, 1000);
+                ctx.record('context-net8', switched && !/net8\.0/.test(before.context), `${json(before)} -> ${json(after)}`);
+                const errors = await ctx.waitFor(async () => (after = await state()).errors > 0, 30, 1000);
+                ctx.record('net8-branch-active', before.errors === 0 && errors, `${json(before)} -> ${json(after)}`);
+                ctx.record('regions-swap', !!before.framework && before.framework !== before.modern && after.framework === before.modern && after.modern === before.framework, `${json(before)} -> ${json(after)}`);
             },
-            expect: recorded(['lists-frameworks', 'regions-swap']),
+            expect: recorded(['lists-frameworks', 'context-net8', 'net8-branch-active', 'regions-swap']),
+        },
+
+        // ------------------------------------------------------------ the debugger (the host's auto: SharpDbg with a .NET 11 runtime)
+        {
+            id: `${ID}.20`, title: 'F5 on Shop.Api (Set as Startup Project): SharpDbg runs it and stops at the breakpoint in Quote.For', budget: 420,
+            tour: { do: 'Right-click **Shop.Api** > **Set as Startup Project**; **F9** on `return quote;` in Quote.cs; **F5**; request `/api/prices/Apples?quantity=12`.', expect: 'The debugger output says SharpDbg; the debugger stops in Quote.cs on the return.', doc: 'docs/run-and-debug.md' },
+            run: async ctx => {
+                const { win, L } = ctx;
+                await fresh(ctx);
+                const tree = await ctx.tree();
+                await L.expandPath(win, tree, ['Contoso', 'src']);
+                await L.contextMenu(win, tree, 'Shop.Api', ['Set as Startup Project']);
+                if ((await L.quickItems(win, 3)).some(i => /^http\b/.test(i))) await L.pickQuick(win, /^http\b/);
+                await ctx.file('.vscode/launch.json', /Shop\.Api/, 20);
+                await L.runCommand(win, 'Debug: Remove All Breakpoints');
+                await breakpointAt(ctx, QUOTE, L_RETURN);
+                await f5(ctx);
+                ctx.record('app-answers', await answers(ctx, `${API}/api/products/`), 'Shop.Api on 5280');
+                ctx.state.request = fetch(`${API}/api/prices/Apples?quantity=12`, { signal: AbortSignal.timeout(300000) }).then(r => r.text(), e => String(e));
+                let stack = [];
+                const stopped = await ctx.waitFor(async () => await pausedNow(ctx) && (stack = await callStack(ctx)).some(row => /Quote\.cs\D+16\b/.test(row)), 60, 500);
+                ctx.record('stops-in-quote', stopped && await activeTab(ctx) === 'Quote.cs', `${await activeTab(ctx)} ${json(stack.slice(0, 4))}`);
+                const log = await debuggerLog(ctx);
+                ctx.record('sharpdbg', /Debugger for "[^"]*": SharpDbg/.test(log), log.split('\n').slice(-8).join('\n'));
+            },
+            expect: recorded(['app-answers', 'stops-in-quote', 'sharpdbg']),
+        },
+        {
+            id: `${ID}.21`, title: 'At the stop: Watch evaluates a LINQ lambda; Variables shows quote by its [DebuggerDisplay]', budget: 120,
+            tour: { do: 'In Watch, add `product.Name.Count(c => c == \'p\')`; look at quote in Variables.', expect: '2; quote = Quote of 12 Apples.', doc: 'docs/run-and-debug.md' },
+            run: async ctx => {
+                await addWatch(ctx, "product.Name.Count(c => c == 'p')");
+                let rows = [];
+                ctx.record('watch-linq', await ctx.waitFor(async () => (rows = await watchRows(ctx)).some(r => /Count\(c => c == 'p'\).*:\s*2\b/.test(r)), 20, 500), json(rows));
+                await ctx.L.runCommand(ctx.win, 'Debug: Focus on Variables View');
+                let vars = [];
+                ctx.record('debugger-display', await ctx.waitFor(async () => (vars = await variablesText(ctx)).some(r => /quote.*Quote of 12 Apples/.test(r)), 20, 500), json(vars));
+            },
+            expect: recorded(['watch-linq', 'debugger-display']),
+        },
+        {
+            id: `${ID}.22`, title: 'Set Next Statement (Jump to Cursor) back to `var total`; Run to Cursor to the return; Continue answers the request', budget: 120,
+            tour: { do: 'Cursor on `var total` > **Debug: Jump to Cursor**; cursor on `return quote;` > **Debug: Run to Cursor**; **F5**.', expect: 'The current line moves to 14, then to 16; the request gets its quote.', doc: 'docs/run-and-debug.md' },
+            run: async ctx => {
+                const topLine = async () => Number((await callStack(ctx)).find(row => /Quote\.cs/.test(row))?.match(/Quote\.cs\D+(\d+)/)?.[1] ?? 0);
+                await openAt(ctx, QUOTE, L_TOTAL);
+                await ctx.L.runCommand(ctx.win, 'Debug: Jump to Cursor');
+                ctx.record('set-next-statement', await ctx.waitFor(async () => await topLine() === L_TOTAL, 20, 300), json(await callStack(ctx)));
+                await openAt(ctx, QUOTE, L_RETURN);
+                await ctx.L.runCommand(ctx.win, 'Debug: Run to Cursor');
+                ctx.record('run-to-cursor', await ctx.waitFor(async () => await pausedNow(ctx) && await topLine() === L_RETURN, 20, 300), json(await callStack(ctx)));
+                await f5(ctx);
+                const answer = await ctx.state.request;
+                ctx.record('request-answered', /"total":16\.2/.test(answer ?? ''), answer);
+            },
+            expect: recorded(['set-next-statement', 'run-to-cursor', 'request-answered']),
+        },
+        {
+            id: `${ID}.23`, title: 'A hit count breakpoint (2) stops only the second request; a logpoint writes net to the Debug Console', budget: 180,
+            tour: { do: '**Debug: Remove All Breakpoints**; on `var net` **Add Conditional Breakpoint...** > Hit Count `2`; on `var off` **Add Logpoint...** `net is {net}`; two requests.', expect: 'The first answers without a stop and logs net is 18.00; the second stops at var net.', doc: 'docs/run-and-debug.md' },
+            run: async ctx => {
+                await ctx.L.runCommand(ctx.win, 'Debug: Remove All Breakpoints');
+                await breakpointWidget(ctx, QUOTE, L_NET, 'Debug: Add Conditional Breakpoint...', 'Hit Count', '2');
+                await breakpointWidget(ctx, QUOTE, L_OFF, 'Debug: Add Logpoint...', undefined, 'net is {net}');
+                const first = await fetchText(`${API}/api/prices/Apples?quantity=12`, 30);
+                ctx.record('first-not-stopped', /"total":16\.2/.test(first ?? '') && !await pausedNow(ctx), String(first));
+                const { debugConsoleText } = await import('../helpers/p8.mjs');
+                let text = '';
+                ctx.record('logpoint', await ctx.waitFor(async () => /net is 18(\.00)?\b/.test(text = await debugConsoleText(ctx, 'net is')), 20, 500), text.slice(-300));
+                const second = fetch(`${API}/api/prices/Apples?quantity=12`, { signal: AbortSignal.timeout(120000) }).then(r => r.text(), e => String(e));
+                let stack = [];
+                ctx.record('second-stops', await ctx.waitFor(async () => await pausedNow(ctx) && (stack = await callStack(ctx)).some(row => new RegExp(`Quote\\.cs\\D+${L_NET}\\b`).test(row)), 30, 500), json(stack.slice(0, 3)));
+                await f5(ctx);
+                await second;
+                await ctx.L.runCommand(ctx.win, 'Debug: Remove All Breakpoints');
+            },
+            expect: recorded(['first-not-stopped', 'logpoint', 'second-stops']),
+        },
+        {
+            id: `${ID}.24`, title: 'An exception breakpoint with a condition: All Exceptions with System.InvalidOperationException stops on that type only', budget: 180,
+            tour: { do: 'In Breakpoints: right-click **All Exceptions** > **Edit Condition...** `System.InvalidOperationException`, tick it; request `/api/fail/arg`, then `/api/fail/op`.', expect: 'arg answers ArgumentException without a stop; op stops in Faults.Throw.', doc: 'docs/run-and-debug.md' },
+            run: async ctx => {
+                const { win, L } = ctx;
+                await L.runCommand(win, 'Debug: Focus on Breakpoints View');
+                const rows = win.locator('.debug-breakpoints .monaco-list-row');
+                await rows.first().waitFor({ timeout: 10000 });
+                const labels = (await rows.allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim());
+                ctx.note(`filters: ${json(labels)}`);
+                const row = rows.filter({ hasText: /^\s*All Exceptions/i }).first();
+                const menu = win.locator('.context-view .monaco-menu:visible').first();
+                for (let attempt = 0; attempt < 3; attempt++) {
+                    await row.click({ button: 'right' });
+                    if (await menu.waitFor({ timeout: 3000 }).then(() => true, () => false)) break;
+                }
+                const item = menu.locator('.action-item').filter({ hasText: /^Edit Condition/ }).first();
+                const input = win.locator('.debug-breakpoints input:not([type=checkbox]), .debug-breakpoints textarea').first();
+                for (let attempt = 0; attempt < 4 && await input.count() === 0; attempt++) {
+                    if (await item.isVisible().catch(() => false)) await item.click().catch(() => {});
+                    await input.waitFor({ timeout: 2000 }).catch(() => {});
+                }
+                const editable = await input.count() > 0;
+                ctx.record('edit-condition', editable, json(labels));
+                if (!editable) throw new Error('no Edit Condition input');
+                await input.fill('System.InvalidOperationException');
+                await input.press('Enter');
+                const box = row.locator('input[type=checkbox], [role=checkbox], .monaco-checkbox').first();
+                const checked = () => box.evaluate(e => e.checked === true || e.getAttribute('aria-checked') === 'true' || e.classList.contains('checked')).catch(() => false);
+                if (!await checked()) await box.click({ force: true });
+                await ctx.waitFor(checked, 5, 200);
+                const arg = await fetchText(`${API}/api/fail/arg`, 30);
+                ctx.record('other-type-runs-on', arg === 'ArgumentException' && !await pausedNow(ctx), String(arg));
+                const op = fetch(`${API}/api/fail/op`, { signal: AbortSignal.timeout(120000) }).then(r => r.text(), e => String(e));
+                let stack = [];
+                ctx.record('condition-type-stops', await ctx.waitFor(async () => await pausedNow(ctx) && (stack = await callStack(ctx)).some(r => /Faults\.Throw|Faults\.cs/.test(r)), 30, 500), json(stack.slice(0, 3)));
+                await f5(ctx);
+                ctx.note(`op answered ${await op}`);
+                if (await checked()) await box.click({ force: true });
+            },
+            expect: recorded(['edit-condition', 'other-type-runs-on', 'condition-type-stops']),
+        },
+        {
+            id: `${ID}.25`, title: 'Hot Reload on save of a .cs file while debugging: Quote.For adds 1000, the next request gets it without a restart', budget: 180,
+            tour: { do: 'In Quote.cs change `var total = net - off;` to `var total = net - off + 1000;`, **Ctrl+S**; request the price again.', expect: 'The total is 1016.20; the session is the same.', doc: 'docs/run-and-debug.md' },
+            run: async ctx => {
+                const { win } = ctx;
+                const log = (await debuggerLog(ctx)).length;
+                await at(ctx, QUOTE, 'var total = net - off;', 'var total = net - off'.length);
+                await win.keyboard.type(' + 1000');
+                await win.keyboard.press('Control+s');
+                let answer;
+                const applied = await ctx.waitFor(async () => /"total":1016\.2/.test(answer = await fetchText(`${API}/api/prices/Apples?quantity=12`, 10) ?? ''), 60, 1000);
+                ctx.record('cs-applied', applied && await debugging(ctx), `${answer} | ${(await debuggerLog(ctx)).slice(log).slice(-600)}`);
+                await stopDebugging(ctx);
+                writeFileSync(ctx.at(QUOTE), QUOTE_TEXT);
+            },
+            expect: recorded(['cs-applied']),
+        },
+        {
+            id: `${ID}.26`, title: 'Step Into (F11) with Just My Code off goes into string.Join (.NET\'s own source or decompiled)', budget: 420,
+            tour: { do: 'Set `csharpLanguageServer.debug.justMyCode` to false; **F9** on `var joined` in Faults.cs; **F5**; request `/api/join`; **F11**.', expect: 'The editor shows String\'s Join from .NET; the call stack\'s top frame is String.Join.', doc: 'docs/run-and-debug.md' },
+            run: async ctx => {
+                const { win } = ctx;
+                writeFileSync(ctx.at('.vscode/settings.json'), JSON.stringify({ 'csharpLanguageServer.debug.justMyCode': false }, null, 2));
+                await fresh(ctx);
+                await ctx.L.runCommand(win, 'Debug: Remove All Breakpoints');
+                await breakpointAt(ctx, FAULTS, L_JOIN);
+                await f5(ctx);
+                if (!await answers(ctx, `${API}/api/products/`)) throw new Error('Shop.Api did not answer');
+                const request = fetch(`${API}/api/join`, { signal: AbortSignal.timeout(300000) }).then(r => r.text(), e => String(e));
+                const stopped = await ctx.waitFor(async () => await pausedNow(ctx) && (await callStack(ctx)).some(r => /Faults\.cs/.test(r)), 60, 500);
+                if (!stopped) throw new Error(`no stop at Join: ${json(await callStack(ctx))}`);
+                await win.keyboard.press('F11');
+                let stack = [], tab = '';
+                const inside = await ctx.waitFor(async () => await pausedNow(ctx) && /Join/.test((stack = await callStack(ctx))[0] ?? '') && !/Faults/.test(stack[0]) && (tab = await activeTab(ctx)) !== 'Faults.cs', 180, 1000);
+                const text = await lines(ctx);
+                ctx.record('into-framework', inside && /Join/.test(text), `${tab} ${json(stack.slice(0, 3))} ${text.slice(0, 200)}`);
+                ctx.note(`source: ${/decompiled|ILSpy/i.test(text) ? 'decompiled' : 'source'} (${tab})`);
+                await ctx.L.runCommand(win, 'Debug: Remove All Breakpoints');
+                await f5(ctx);
+                await request;
+                await stopDebugging(ctx);
+            },
+            expect: recorded(['into-framework']),
+        },
+        {
+            id: `${ID}.27`, title: 'Ctrl+F5 runs Shop.Api without the debugger: a breakpoint on the path does not stop the request', budget: 240,
+            tour: { do: '**F9** on `return quote;`; **Ctrl+F5**; request the price.', expect: 'The app answers at once; no stop.', doc: 'docs/run-and-debug.md' },
+            run: async ctx => {
+                writeFileSync(ctx.at('.vscode/settings.json'), '{}');
+                await fresh(ctx);
+                await breakpointAt(ctx, QUOTE, L_RETURN);
+                await f5(ctx, 'Control+F5');
+                ctx.record('app-answers', await answers(ctx, `${API}/api/products/`), 'Shop.Api on 5280');
+                const answer = await fetchText(`${API}/api/prices/Apples?quantity=12`, 20);
+                ctx.record('no-stop', /"total":16\.2/.test(answer ?? '') && !await pausedNow(ctx), String(answer));
+                await ctx.L.runCommand(ctx.win, 'Debug: Remove All Breakpoints');
+                await stopDebugging(ctx);
+                ctx.record('stopped', await ctx.waitFor(async () => await fetchText(`${API}/api/products/`) === undefined, 30, 500), 'port 5280 free');
+            },
+            expect: recorded(['app-answers', 'no-stop', 'stopped']),
+        },
+        {
+            id: `${ID}.28`, title: 'F5 on Shop.Web: breakpoints in Index.cshtml and in Hello.razor stop; Hot Reload on save of Index.cshtml shows the new text', budget: 480,
+            tour: { do: 'Shop.Web the startup project (http); **F9** on the h1 of Index.cshtml and on `var text` in Hello.razor; **F5**; open the page; continue; edit the page, **Ctrl+S**.', expect: 'Stops in Index.cshtml, then in Hello.razor; after the save the page shows "Hot reloaded page."', doc: 'docs/run-and-debug.md' },
+            run: async ctx => {
+                const { win, L } = ctx;
+                await fresh(ctx);
+                const tree = await ctx.tree();
+                await L.expandPath(win, tree, ['Contoso', 'src']);
+                await L.contextMenu(win, tree, 'Shop.Web', ['Set as Startup Project']);
+                if ((await L.quickItems(win, 3)).some(i => /^http\b/.test(i))) await L.pickQuick(win, /^http\b/);
+                await ctx.file('.vscode/launch.json', /Shop\.Web/, 20);
+                await L.runCommand(win, 'Debug: Remove All Breakpoints');
+                await breakpointAt(ctx, INDEX, L_INDEX_H1);
+                await breakpointAt(ctx, HELLO, L_HELLO);
+                await f5(ctx);
+                const started = await ctx.waitFor(async () => await debugging(ctx) && await fetchText(`${WEB}/Privacy`, 3) !== undefined, 240, 1000);
+                if (!started) throw new Error('Shop.Web did not answer');
+                const page = fetch(`${WEB}/`, { signal: AbortSignal.timeout(300000) }).then(r => r.text(), e => String(e));
+                let stack = [];
+                ctx.record('cshtml-stops', await ctx.waitFor(async () => await pausedNow(ctx) && (stack = await callStack(ctx)).some(r => /Index\.cshtml/.test(r)), 60, 500), json(stack.slice(0, 3)));
+                await f5(ctx);
+                ctx.record('razor-stops', await ctx.waitFor(async () => await pausedNow(ctx) && (stack = await callStack(ctx)).some(r => /Hello\.razor/.test(r)), 60, 500), json(stack.slice(0, 3)));
+                await L.runCommand(win, 'Debug: Remove All Breakpoints');
+                await f5(ctx);
+                const html = await page;
+                ctx.record('page-renders', /Hello from Razor/.test(html), html.slice(0, 300));
+                await at(ctx, INDEX, '<p>Learn about', 3);
+                await win.keyboard.type('Hot reloaded page. ');
+                await win.keyboard.press('Control+s');
+                let text = '';
+                ctx.record('cshtml-hot-reload', await ctx.waitFor(async () => /Hot reloaded page\./.test(text = await fetchText(`${WEB}/`, 10) ?? ''), 60, 1000) && await debugging(ctx), (await debuggerLog(ctx)).split('\n').slice(-6).join(' / '));
+                await stopDebugging(ctx);
+            },
+            expect: recorded(['cshtml-stops', 'razor-stops', 'page-renders', 'cshtml-hot-reload']),
         },
     ],
 };
