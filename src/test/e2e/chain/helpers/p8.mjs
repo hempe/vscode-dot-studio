@@ -1,6 +1,7 @@
 // Helpers of package P8 (chapter 7, run and debug, and its side tours): the browser stand-in, the startup project's status bar item,
 // ports, the Debug Console. Through ctx only (no lib.mjs, no Playwright at the top level: list-ids.mjs imports the chapters under Vitest).
 import { execSync, spawn } from 'node:child_process';
+import { killTree } from '../runner/processes.mjs';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -141,7 +142,7 @@ export function startProgram(file, args, { cwd, env = {} } = {}) {
 }
 export function stopPrograms() {
     for (const child of programs) {
-        if (process.platform === 'win32') spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' }).on('error', () => {});
+        if (process.platform === 'win32') killTree(child.pid);
         else try { process.kill(-child.pid); } catch { try { child.kill(); } catch { /* gone */ } }
     }
     programs.clear();

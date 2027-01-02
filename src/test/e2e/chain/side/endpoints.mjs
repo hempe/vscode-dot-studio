@@ -17,7 +17,8 @@
 // run (the test server's address in http-client.env.json, a port nothing listens on in requests.http, TodoApi's port in
 // launchSettings.json) and the user secret (in the side tour's own HOME, `ownHome`) are written by the first step, before any .http file
 // opens. The check's SHINOBI_HTTP_CHECK for $processEnv is `launch.env`.
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { killTree } from '../runner/processes.mjs';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { homeEnv, recorded } from '../steps-lib.mjs';
@@ -659,6 +660,6 @@ export default {
 /** Stops `dotnet run` of TodoApi (its process tree) */
 function stopApp() {
     if (!dotnetApp) return;
-    try { process.platform === 'win32' ? execFileSync('taskkill', ['/pid', String(dotnetApp.pid), '/T', '/F']) : process.kill(-dotnetApp.pid, 'SIGTERM'); } catch { /* gone */ }
+    try { process.platform === 'win32' ? killTree(dotnetApp.pid) : process.kill(-dotnetApp.pid, 'SIGTERM'); } catch { /* gone */ }
     dotnetApp = undefined;
 }

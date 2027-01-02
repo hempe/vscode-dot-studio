@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 
 import { execFile, execFileSync } from 'child_process';
-import { mkdtempSync } from 'fs';
+import { mkdtempSync, readdirSync, readFileSync, statSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import { pathToFileURL } from 'url';
@@ -485,6 +485,69 @@ describe('chain runner: what a reset kills', () => {
             { pid: 4002, ppid: 4001, cmd: 'C:\\dotnet\\dotnet.exe watch' },
             { pid: 4003, ppid: 4001, cmd: '' },
         ]);
+    });
+
+    // Windows keeps a process's parent id after the parent ended and gives the id to new processes: the runner's own processes (or any
+    // old one) looked like children of a process the step started, and a reset or stop killed them (six Windows chain jobs lost their
+    // runner, "The hosted runner lost communication", e.g. run 53180295297)
+    it('parses the start times of the Windows list and never takes in a process started before its "parent" (a reused parent id)', async () => {
+        const r = await run(`
+            const text = [
+                '900 4 @100 C:\\\\actions-runner\\\\bin\\\\Runner.Listener.exe run',
+                '1000 900 @200 C:\\\\actions-runner\\\\bin\\\\Runner.Worker.exe spawnclient',
+                '1100 1000 @300 bash.exe -e run.sh',
+                '1200 1100 @400 node run-check.mjs chain/run.mjs',
+                '1300 1200 @500 node chain/run.mjs',
+                '4000 1300 @600 "C:\\\\VSCode\\\\Code.exe"',
+                '4001 4000 @610 "C:\\\\VSCode\\\\Code.exe" --type=utility',
+                '7000 4001 @700 dotnet run --project src/Shop.Web',
+                '7001 7000 @710 Shop.Web.exe',
+                '7100 7000 @50 C:\\\\Windows\\\\old-service.exe',
+                '7200 7000 @90 C:\\\\actions-runner\\\\bin\\\\Runner.Listener.exe',
+            ].join('\\r\\n');
+            const table = processes.parseProcessTable(text);
+            return {
+                first: table[0],
+                below: processes.descendantsOf(table, 4000, { self: 1300 }).sort(),
+                kill: processes.toKill(table, 4000, new Set([4001])).sort(),
+                strangers: processes.strangersBelow(table, 4000, { self: 1300 }).map(p => p.pid).sort(),
+                ancestors: [...processes.ancestorsOf(table, 1300)].sort(),
+                guarded: processes.descendantsOf([...table.filter(p => p.pid !== 1300), { pid: 950, ppid: 4001, created: 700, cmd: 'x' },
+                    { pid: 1300, ppid: 950, created: 800, cmd: 'node chain/run.mjs' }], 4001, { self: 1300 }).sort(),
+            };`);
+        expect(r.first).toEqual({ pid: 900, ppid: 4, created: 100, cmd: 'C:\\actions-runner\\bin\\Runner.Listener.exe run' });
+        // 7000 got an id an ended process had: an old service and a runner listener name it as their parent
+        expect(r.below).toEqual([4001, 7000, 7001]);
+        expect(r.kill).toEqual([7000, 7001]);
+        expect(r.strangers).toEqual([7100, 7200]);
+        expect(r.ancestors).toEqual([1000, 1100, 1200, 1300, 900]);
+        // this process and those above it are never below a root, even when their parent ids lead there
+        expect(r.guarded).toEqual([7000, 7001]);
+    });
+
+    it('no check, chain file or CI step kills a tree with taskkill /T: every tree kill goes through lib/process-tree.mjs', () => {
+        const repo = resolve(__dirname, '../../../..');
+        const files: string[] = [];
+        const walk = (dir: string) => {
+            for (const name of readdirSync(dir)) {
+                if (name === 'node_modules' || name.startsWith('.') && name !== '.github') continue;
+                const path = join(dir, name);
+                if (statSync(path).isDirectory()) walk(path);
+                else if (/\.(mjs|js|sh|ya?ml)$/.test(name)) files.push(path);
+            }
+        };
+        walk(join(repo, 'src/test/e2e'));
+        walk(join(repo, '.github'));
+        const offenders = files.filter(f => readFileSync(f, 'utf8').split('\n')
+            .some(line => /taskkill/i.test(line) && /['"\s]\/{1,2}T\b/.test(line) && !/^\s*(\/\/|\/?\*|#)/.test(line)));
+        expect(offenders.map(f => f.slice(repo.length + 1))).toEqual([]);
+    });
+
+    it('a list without start times (Linux, macOS) walks by parent ids alone', async () => {
+        const r = await run(`
+            const table = processes.parseProcessTable('10 1 a\\n11 10 b\\n12 11 c');
+            return { child: processes.isChildOf(table[1], table[0]), below: processes.descendantsOf(table, 10, { self: 99 }) };`);
+        expect(r).toEqual({ child: true, below: [11, 12] });
     });
 });
 

@@ -23,7 +23,7 @@ import { execFile, execFileSync, execSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { request } from 'node:https';
 import { delimiter, join } from 'node:path';
-import { launch, openSolutionExplorer, settle, check, part, runCommand, rowByName, expandPath, contextMenu, quickItems, pickQuick, quickInput, tempRoot, waitForToast, clearToasts, isolateHome, modal, templateFramework, onBudget } from './lib.mjs';
+import { launch, openSolutionExplorer, settle, check, part, runCommand, rowByName, expandPath, contextMenu, quickItems, pickQuick, quickInput, tempRoot, waitForToast, clearToasts, isolateHome, modal, templateFramework, onBudget, killTree } from './lib.mjs';
 
 const VARIANT = process.env.VARIANT ?? 'open-vsx';
 const EXT_DIR = process.env.EXT_DIR;
@@ -146,11 +146,11 @@ const endLeftovers = async () => {
         : parsePs((await exec('ps', ['-eo', 'pid=,args='], { encoding: 'utf8', timeout: 30000 })).stdout);
     const left = ours(list);
     console.log(`      ending what this run left: ${left.length ? left.map(p => `${p.pid} ${p.cmd.slice(0, 100)}`).join('; ') : 'nothing'}`);
-    await Promise.all(left.map(async p => {
-        try {
-            if (windows) await exec('taskkill', ['/pid', String(p.pid), '/T', '/F'], { timeout: 10000, windowsHide: true }); else process.kill(p.pid, 'SIGKILL');
-        } catch { /* gone */ }
-    }));
+    // Windows: the real trees only (lib/process-tree.mjs: no taskkill /T, which followed reused parent ids to old processes)
+    if (windows) { killTree(left.map(p => p.pid)); return; }
+    for (const p of left) {
+        try { process.kill(p.pid, 'SIGKILL'); } catch { /* gone */ }
+    }
 };
 onBudget(endLeftovers);
 /** The processes whose command line names `name` (slashes either way), without builds and MSBuild evaluations of the project (DCP and the

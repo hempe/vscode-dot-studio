@@ -24,6 +24,8 @@ export { checkIpcHandleLength, mainSocketPath } from './lib/ipcHandle.mjs';
 export { chinese, displayLanguage, translations, uiLanguage, zh } from './lib/language.mjs';
 // Commands and servers outside VS Code
 export { runAndFetch, sh, startServer } from './lib/processes.mjs';
+// Process trees: the real children of a process (start times on Windows, a reused parent id is not a child) and their kill, no taskkill /T
+export { ancestorsOf, descendantsOf, isChildOf, kill, killTree, parseProcessTable, processTable, strangersBelow } from './lib/process-tree.mjs';
 // NuGet: a local feed, the package manager's page
 export { openNuGetManager, startFeed } from './lib/nuget.mjs';
 // The Solution Explorer's tree

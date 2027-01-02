@@ -17,7 +17,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { prepareWorkspace, appFramework, tempRoot, launch, openSolutionExplorer, settle, check, part, runCommand, quickInput, pickQuick, toasts, waitForToast,
-    clearToasts, screenshotFailure, solutionToolbar } from './lib.mjs';
+    clearToasts, screenshotFailure, solutionToolbar, killTree } from './lib.mjs';
 import { checkEventually } from './expect.mjs';
 
 const windows = process.platform === 'win32';
@@ -46,7 +46,7 @@ const start = (file, args, port, cwd = tempRoot) => {
 };
 const stopAll = () => {
     for (const { child } of started) {
-        if (windows) spawn('taskkill', ['/pid', String(child.pid), '/T', '/F']);
+        if (windows) killTree(child.pid);
         else try { process.kill(-child.pid); } catch { child.kill(); }
     }
 };

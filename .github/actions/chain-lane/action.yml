@@ -116,6 +116,8 @@ runs:
         CHAPTERS: ${{ inputs.chapters }}
         PW_BUDGET: ${{ inputs.budget }}
         PW_LOG: ${{ inputs.log }}
+        # a RESOURCES line a minute (free memory and disk, the biggest and busiest processes: run-check.mjs, resources.mjs)
+        PW_RESOURCES: 60
         LANE: ${{ inputs.name }}
       run: |
         mkdir -p "$CHAIN_OUT" "$CHAIN_CHECKPOINTS"
@@ -134,7 +136,7 @@ runs:
           if [ -n "$winpid" ]; then
             ( sleep "$(( (limit + 1) * 60 ))"
               echo "::error::the chain still runs a minute after its limit of $limit min: its process tree is killed"
-              taskkill //F //T //PID "$winpid" ) >> "$log" 2>&1 &
+              timeout 120 node "$GITHUB_WORKSPACE/src/test/e2e/lib/process-tree.mjs" kill "$winpid" || taskkill //F //PID "$winpid" ) >> "$log" 2>&1 &
             watchdog=$!
           fi
         fi
