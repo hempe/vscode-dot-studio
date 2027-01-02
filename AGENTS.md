@@ -88,7 +88,7 @@ The machine can reboot, freeze or be paused at any time, and the session that st
 
 - **Don't comment on, edit, close or label issues or pull requests** (ours too) unless your brief says so. Findings go into your report.
 - **Filing a new bug issue** (label `bug`) is fine when your brief says "file an issue".
-- **Bugs in tools under us** (C# extension, Roslyn, netcoredbg, the .NET SDK, VS Code, Aspire) are not posted anywhere until 2.0 ships. Add them to [docs/roadmap.md](docs/roadmap.md), "Upstream fixes we can contribute" (what, repro, our workaround), with a draft in `docs/superpowers/upstream/<name>.md` (that folder is git-ignored: `git add -f`).
+- **Bugs in tools under us** (C# extension, Roslyn, netcoredbg, the .NET SDK, VS Code, Aspire) are not posted anywhere until 1.10 ships (SharpDbg excepted: its pull requests may go up now, each text shown to the user first). Add them to [docs/roadmap.md](docs/roadmap.md), "Upstream fixes we can contribute" (what, repro, our workaround), with a draft in `docs/superpowers/upstream/<name>.md` (that folder is git-ignored: `git add -f`).
 
 ## A bug that seems unfixable
 

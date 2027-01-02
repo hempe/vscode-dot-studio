@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0
+## 1.10.0
 Unreleased.
 ### Fixed
 - **The Solution Explorer's loading bar moves again** while a solution loads (its animation was missing from the view), and the NuGet manager's bar no longer sticks out past the page.
@@ -8,7 +8,7 @@ Unreleased.
 - **Solution Explorer: rows opened or closed while the tree refreshes no longer snap back** to how they were before the refresh.
 - **Publish on Windows could say Pushed after a failed publish:** a publish now counts as a success only when it ends with exit code 0 and MSBuild logged no error, and an Azure deploy no longer follows a build that logged errors.
 - **A tree node opened while the Solution Explorer rebuilds the tree stays open** (Dependencies > Analyzers closed again when the tree was rebuilt while it loaded).
-- **Going back from 2.0 to an earlier version keeps the Solution Explorer's open rows** of the open solution.
+- **Going back from 1.10 to an earlier version keeps the Solution Explorer's open rows** of the open solution.
 - **F5 waiting over a minute for the C# extension** (for example right after fixing a `global.json` that asked for a missing SDK): apart from the C# extension's restore, a build now waits at most 30 seconds in all for its load and reloads, and the status bar says which one it waits for (*…to load the projects again…* for a reload).
 - **Build right after the C# extension reloads a project:** the build waits until the language server has been quiet for a moment (at most 20 s), so it no longer collides with the server's own build over files in `obj` (on Windows a locked static web assets cache failed the build).
 - **Windows: project file edits while the C# extension reads the file** (Include In Project, Exclude From Project, references, compile order and others) are tried again instead of failing with "resource busy or locked".
