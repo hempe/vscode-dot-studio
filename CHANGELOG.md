@@ -3,6 +3,9 @@
 ## 1.10.0
 Unreleased.
 ### Fixed
+- **Blazor WebAssembly: F5 right after opening the folder works.** While the C# extension was still starting or loading the solution, F5 ended at once with "Couldn't find a debug adapter descriptor for debug type 'blazorwasm'", or the app's debugging ended a few seconds after it started. F5 now waits for the C# extension, as a build does.
+- **Blazor WebAssembly: when the app's debugging ends by itself, the browser's debugging ends too.** The browser stayed open and its debugger kept saying "Browser connection failed, will retry" until you stopped it.
+- **F5 on Windows: the check whether the C# server is restoring packages no longer fails** when the server has no child process. It logged "Could not list the language server's processes" on every build before F5.
 - **The Solution Explorer's loading bar moves again** while a solution loads (its animation was missing from the view), and the NuGet manager's bar no longer sticks out past the page.
 - **Project Properties: the keyboard focus stays at the field** when MSBuild's answer or a written override takes away the focused **Edit anyway** or **Override here** button (it fell back to the page, and Tab started over from the top).
 - **Solution Explorer: rows opened or closed while the tree refreshes no longer snap back** to how they were before the refresh.

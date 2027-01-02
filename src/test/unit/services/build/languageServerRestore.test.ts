@@ -4,7 +4,7 @@ vi.mock('../../../../services/shared/dotnetPresence', () => ({ whenDotnet: () =>
 
 import { describe, expect, test, vi } from "vitest";
 
-import { DEFAULT_WAIT, isRestoreCommand, newWaitSpent, RestoreWaitDeps, ServerWatch, STARTING_MAX_MS, waitForServerRestore, WaitPhase } from '../../../../services/build/languageServerRestore';
+import { childCommandLines, DEFAULT_WAIT, isRestoreCommand, newWaitSpent, RestoreWaitDeps, ServerWatch, STARTING_MAX_MS, waitForServerRestore, WaitPhase } from '../../../../services/build/languageServerRestore';
 
 /** A fake server and clock: `timeline(now)` says what runs at a time (ms since the start) */
 function fakeServer(timeline: (now: number) => { loading?: boolean; restoring?: boolean; logAge?: number }, options: { pid?: number; logAge?: number } = {}) {
@@ -290,4 +290,38 @@ describe('isRestoreCommand', () => {
     ])('%s: %s', (commandLine, expected) => {
         expect(isRestoreCommand(commandLine)).toBe(expected);
     });
+});
+
+describe('childCommandLines', () => {
+    // The real process query. A process without children made Get-CimInstance return nothing, ConvertTo-Json $null, and GetBytes threw
+    // ("String reference not set to an instance of a String"): every F5 on Windows logged "Could not list the language server's
+    // processes" three times and spent PowerShell's start on each (Windows CI run 53189849673)
+    test('a process without children has none, not an error', async () => {
+        const { spawn } = await import('child_process');
+        const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
+        try {
+            expect(await childCommandLines(child.pid!)).toEqual([]);
+        } finally {
+            child.kill();
+        }
+    }, 90_000);
+
+    test('lists the children of a process', async () => {
+        const { spawn } = await import('child_process');
+        const parent = spawn(process.execPath, ['-e', "require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)', 'shinobi-child-marker'], { stdio: 'ignore' }); setTimeout(() => {}, 60000)"], { stdio: 'ignore' });
+        try {
+            let lines: string[] = [];
+            const deadline = Date.now() + 60_000;
+            while (!lines.some(line => line.includes('shinobi-child-marker')) && Date.now() < deadline) {
+                lines = await childCommandLines(parent.pid!);
+            }
+            expect(lines.some(line => line.includes('shinobi-child-marker'))).toBe(true);
+        } finally {
+            if (process.platform === 'win32') {
+                spawn('taskkill', ['/F', '/T', '/PID', String(parent.pid)], { stdio: 'ignore' });
+            } else {
+                parent.kill();
+            }
+        }
+    }, 90_000);
 });

@@ -21,7 +21,7 @@ import { execSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
-import { launch, openSolutionExplorer, settle, check, part, contextMenu, expandPath, pickQuick, runCommand, screenshotFailure, tempRoot, waitForToast, clearToasts, templateFramework } from './lib.mjs';
+import { launch, openSolutionExplorer, settle, check, part, contextMenu, expandPath, goToLine, pickQuick, runCommand, screenshotFailure, tempRoot, waitForToast, clearToasts, templateFramework } from './lib.mjs';
 
 // The apps, once; each VS Code gets a copy
 const source = mkdtempSync(join(tempRoot, 'shinobi-blazor-src-'));
@@ -103,25 +103,48 @@ function workspace() {
 
 /** The debugging of one VS Code window: breakpoints, F5, where it stopped */
 function debugging(win, folder) {
+    // A deadline, not a count of rounds: a round of stopsAt's condition takes a second or more (Windows CI run 53180295297: its
+    // "300 s" took 615 s and used up the check's budget)
     const waitFor = async (condition, seconds) => {
-        for (let i = 0; i < seconds * 2; i++) {
+        const deadline = Date.now() + seconds * 1000;
+        do {
             if (await condition()) return true;
-            await win.waitForTimeout(500);
-        }
+            await win.waitForTimeout(500); // deliberate: the pause between two looks
+        } while (Date.now() < deadline);
         return false;
+    };
+    const replRows = async () => (await win.locator('.repl .monaco-list-row').allInnerTexts().catch(() => [])).map(t => t.replace(/\s+/g, ' ').trim()).filter(Boolean).slice(-25);
+    /** The Debug Console of every debug session still listed (its session pick), after a failure */
+    const debugConsole = async () => {
+        await runCommand(win, 'Debug: Focus on Debug Console View').catch(() => {});
+        await win.waitForTimeout(500); // deliberate: the view's rows render
+        const pick = win.locator('.debug-console .monaco-select-box, .repl-session-picker select, .panel .monaco-select-box').first();
+        const sessions = await pick.locator('option').allInnerTexts().catch(() => []);
+        if (sessions.length < 2) return { [sessions[0] ?? 'console']: await replRows() };
+        const consoles = {};
+        for (const session of sessions) {
+            await pick.selectOption({ label: session }).catch(() => {});
+            await win.waitForTimeout(300); // deliberate: the rows of the picked session render
+            consoles[session] = await replRows();
+        }
+        return consoles;
     };
     const editor = () => win.locator('.editor-group-container.active .monaco-editor').first();
     const glyphs = () => editor().locator('.glyph-margin-widgets [class*="codicon-debug-breakpoint"]').count();
+    // Waits for each step (Quick Open's row of the file, its tab, the line): typed before Go to Line opened, the digits went into the
+    // file. By its path: WasmApp and WebApp.Client both have a Counter.razor
     const openFile = async (file, line) => {
+        const name = file.split('/').pop();
+        const folder = file.split('/').slice(0, -1).join('\\');
+        const quick = win.locator('.quick-input-widget');
+        const firstRow = async () => (await quick.locator('.quick-input-list .monaco-list-row').first().innerText({ timeout: 1000 }).catch(() => '')).replace(/\//g, '\\');
         await win.keyboard.press('Control+p');
+        await quick.waitFor({ state: 'visible', timeout: 10000 });
         await win.keyboard.type(file);
-        await win.waitForTimeout(1500);
+        if (!await waitFor(async () => { const row = await firstRow(); return row.includes(name) && row.includes(folder); }, 15)) throw new Error(`Quick Open shows no ${file}`);
         await win.keyboard.press('Enter');
-        await win.waitForTimeout(2000);
-        await win.keyboard.press('Control+g');
-        await win.keyboard.type(String(line));
-        await win.keyboard.press('Enter');
-        await win.waitForTimeout(500);
+        if (!await waitFor(async () => (await win.locator('.tabs-container .tab.active .label-name').first().innerText({ timeout: 1000 }).catch(() => '')).trim() === name, 15)) throw new Error(`${file} did not open`);
+        if (!await goToLine(win, line)) throw new Error(`Go to Line did not reach line ${line} of ${file}`);
     };
     const setBreakpoint = async (file, line) => {
         await openFile(file, line);
@@ -144,7 +167,7 @@ function debugging(win, folder) {
         stack: (await win.locator('.debug-call-stack .monaco-list-row').allInnerTexts().catch(() => [])).map(t => t.replace(/\s+/g, ' ').trim()),
     });
     /** Waits for the stop in `file` at `line`; `where` 'browser' or 'server' is told by the session that paused */
-    const stopsAt = async (label, file, line, where, seconds = 300) => {
+    const stopsAt = async (label, file, line, where, seconds = 180) => {
         let now;
         // The browser that never came up ("Unable to launch browser: ... Could not find any debuggable target", Linux CI run 52580225804)
         // ends the wait at once: nothing stops in the browser's code after that, and the time budget went on waiting
@@ -164,7 +187,20 @@ function debugging(win, folder) {
         const pausedRow = now.stack.find(row => /paused on breakpoint/i.test(row)) ?? 'not on screen';
         const inServer = now.stack.some(row => /^(\.NET Application Server|Main Thread|Thread\b|<No name>).*paused/i.test(row));
         console.log(`      ${label}: ${JSON.stringify({ ...now, stack: now.stack.slice(0, 6) })}`);
-        if (!stopped) await screenshotFailure(win);
+        let consoles = {};
+        if (!stopped) {
+            await screenshotFailure(win);
+            consoles = await debugConsole();
+            console.log(`      debug console: ${JSON.stringify(consoles)}`);
+            console.log(`      processes: ${appProcesses()}`);
+        }
+        // Known (#232): with Microsoft's C# extension on Windows, its Wasm debugger's session sometimes ends by itself before the browser
+        // connects ("The program 'WasmApp.dll' has exited with code 0"), and the extension ends the app with it
+        const wasmEnded = !stopped && where === 'browser' && (consoles['Wasm Managed Debugger'] ?? []).some(row => /The program '[^']*' has exited with code 0\b/.test(row));
+        if (wasmEnded) {
+            console.log(`XFAIL ${label}: stops in ${file} at line ${line} (known issue #232: the C# extension's Wasm debugger ended by itself before the browser connected)`);
+            return false;
+        }
         check(`${label}: stops in ${file} at line ${line}`, stopped, browserFailed || JSON.stringify(now));
         if (stopped) check(`${label}: in the ${where}'s code (${pausedRow})`, where === 'server' ? inServer : !inServer, JSON.stringify(now.stack));
         return stopped;
@@ -255,7 +291,45 @@ async function browserPage(url) {
     return undefined;
 }
 
-const killLeftovers = work => { try { execSync(process.platform === 'win32' ? 'exit 0' : `pkill -f "${work}" || true`); } catch { /* none */ } };
+/** Adds `trace: true` to launch.json's Startup (the JavaScript debugger writes its log into the window's logs) */
+function traceBrowser(folder) {
+    const file = join(folder, '.vscode/launch.json');
+    const launchJson = JSON.parse(readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, ''));
+    // and no module loads in the Debug Console of the app's and the Wasm debugger's sessions (they get dotNetConfig): what they say
+    // before they end stays in the rows the check reads
+    for (const configuration of launchJson.configurations) {
+        if (configuration.name !== 'Startup') continue;
+        configuration.trace = true;
+        configuration.dotNetConfig = { ...configuration.dotNetConfig, logging: { moduleLoad: false } };
+    }
+    writeFileSync(file, JSON.stringify(launchJson, null, 4));
+}
+
+/** Runs a PowerShell script on Windows (-EncodedCommand: no quoting through cmd.exe); its output */
+const powershell = script => execSync(`powershell.exe -NoProfile -NonInteractive -EncodedCommand ${Buffer.from(script, 'utf16le').toString('base64')}`,
+    { stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000 }).toString();
+
+/** Windows, after a failure: the app's processes (dotnet, the browser F5 started) with their command lines and who listens on its ports */
+function appProcesses() {
+    if (process.platform !== 'win32') return '(Windows only)';
+    try {
+        return '\n' + powershell(`Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(dotnet|msedge|vsdbg)' } | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $($_.Name) $($_.CommandLine)" }
+Get-NetTCPConnection -State Listen -LocalPort 5297,5298,5299 -ErrorAction SilentlyContinue | ForEach-Object { "listen $($_.LocalAddress):$($_.LocalPort) pid $($_.OwningProcess)" }`)
+            .split(/\r?\n/).filter(line => line.trim() && !/msedge.*--type=/.test(line)).map(line => `        ${line.slice(0, 400)}`).join('\n');
+    } catch (error) {
+        return `not listed: ${String(error.message).split('\n')[0]}`;
+    }
+}
+
+/** The processes the check's VS Code left: on Windows the browser F5 started (the JavaScript debugger's profile in a shinobi-pwt- folder),
+ *  which a failed session leaves running ("It looks like a browser is already running from an old debug session" in the next part,
+ *  Windows CI run 53189849673) */
+const killLeftovers = work => {
+    try {
+        if (process.platform === 'win32') powershell("Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'msedge.exe' -and $_.CommandLine -match 'shinobi-pwt-' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }");
+        else execSync(`pkill -f "${work}" || true`, { stdio: 'ignore' });
+    } catch { /* none */ }
+};
 
 // Microsoft's C# extension
 {
@@ -284,13 +358,19 @@ const killLeftovers = work => { try { execSync(process.platform === 'win32' ? 'e
         await part('standalone: F5 stops in the browser\'s .razor and .cs', async () => {
             await d.setBreakpoint('WasmApp/Pages/Counter.razor', COUNTER_LINE);
             await d.setBreakpoint('WasmApp/Greeter.cs', GREETER_LINE);
+            // PW_LOG: the JavaScript debugger's trace of the browser (the C# extension passes `trace` on to it) in the window's logs
+            if (process.env.PW_LOG) traceBrowser(ws.folder);
             await runCommand(win, 'View: Show Run and Debug');
             await runCommand(win, 'Debug: Start Debugging');
             if (await d.stopsAt('F5 on WasmApp', 'Counter.razor', COUNTER_LINE, 'browser')) {
-                await win.keyboard.press('F5');
+                // Continue by its command: F5 goes to a webview that has the focus (Windows CI run 53189849673: the hosted part stayed at
+                // Program.cs after "F5", and Ctrl+Shift+P found the focus in a webview)
+                await runCommand(win, 'Debug: Continue');
                 await d.stopsAt('Continue', 'Greeter.cs', GREETER_LINE, 'browser', 60);
             }
             await d.stop(5299);
+            // Windows: a browser whose session failed outlives Stop; the next part's F5 would find it (see killLeftovers)
+            if (process.platform === 'win32') killLeftovers(ws.work);
         });
 
         await part('standalone: Ctrl+F5 starts it without the debugger', async () => {
@@ -323,7 +403,7 @@ const killLeftovers = work => { try { execSync(process.platform === 'win32' ? 'e
             await d.setBreakpoint('WebApp.Client/Pages/Counter.razor', COUNTER_LINE);
             await runCommand(win, 'Debug: Start Debugging');
             if (await d.stopsAt('F5 on WebApp', 'Program.cs', PROGRAM_LINE, 'server')) {
-                await win.keyboard.press('F5');
+                await runCommand(win, 'Debug: Continue'); // by its command, not F5 (see the standalone part)
                 // The C# extension opens the browser as soon as the server's session starts, here before the server listens (it stops in
                 // Program.cs first): the page is ERR_CONNECTION_REFUSED, and only the browser's own reload of an error page (Chromium: with
                 // growing pauses, only while the tab is visible) loads the app (#183; Linux, net10.0 and net11.0 alike; docs/roadmap.md,

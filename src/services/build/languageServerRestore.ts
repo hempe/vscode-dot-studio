@@ -228,9 +228,11 @@ export const PROCESS_QUERY_TIMEOUT_MS = 60_000;
 export function childCommandLines(pid: number): Promise<string[]> {
     return new Promise((resolve, reject) => {
         if (process.platform === 'win32') {
-            // The command lines as base64 of their UTF-8 (the console's code page would garble other characters), see processList.ts
-            const script = "$ErrorActionPreference = 'Stop'; 'processes:' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]"
-                + `(Get-CimInstance Win32_Process -Filter 'ParentProcessId=${Math.trunc(pid)}' | Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | ConvertTo-Json -Compress)))`;
+            // The command lines as base64 of their UTF-8 (the console's code page would garble other characters), see processList.ts.
+            // '' + (...): with no child process ConvertTo-Json gives nothing, and GetBytes threw on it ("String reference not set to an
+            // instance of a String", Windows CI run 53189849673): an empty list instead
+            const script = "$ErrorActionPreference = 'Stop'; 'processes:' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(''"
+                + ` + (Get-CimInstance Win32_Process -Filter 'ParentProcessId=${Math.trunc(pid)}' | Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | ConvertTo-Json -Compress)))`;
             execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, timeout: PROCESS_QUERY_TIMEOUT_MS }, (error, stdout) => {
                 if (error) {
                     reject(error);

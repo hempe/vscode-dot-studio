@@ -53,6 +53,8 @@ import { registerOpenWithoutFolder } from './services/solution/openWithoutFolder
 import { RUN_DEBUG_TYPE, RunAdapterFactory, RunWithoutDebuggerProvider } from './services/debug/run/runWithoutDebugger';
 import { NotStartableStartupProvider } from './services/debug/notStartable';
 import { stopOrphanedDevServers } from './services/debug/blazor/orphanedDevServer';
+import { stopOrphanedBrowserSessions } from './services/debug/blazor/browserSessionCascade';
+import { BlazorWaitForCSharpProvider } from './services/debug/blazor/csharpDebuggerReady';
 import { ClrArchitectureTrackerFactory, ClrStartupProvider } from './services/debug/clrArchitecture';
 import { STARTUP_PREBUILD_NO_DEBUG } from './services/debug/launch/x64Debug';
 import { Settings } from './services/shared/settings';
@@ -343,6 +345,10 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.debug.registerDebugConfigurationProvider('clr', new ClrStartupProvider({ startupBuild: () => DebugConfigService.startupBuild() })),
         // Stop ends a .NET 11 standalone WebAssembly app debugged by the C# extension (its development server outlived dotnet run, #80)
         stopOrphanedDevServers(),
+        // Stop also ends the browser session of a Blazor WebAssembly F5 once the app's session ended (the C# extension's cascade misses it)
+        stopOrphanedBrowserSessions(),
+        // F5 on a Blazor WebAssembly app right after opening the folder waits until the C# extension has its blazorwasm provider
+        vscode.debug.registerDebugConfigurationProvider('blazorwasm', new BlazorWaitForCSharpProvider()),
         // The refactorings of our server extension: their code loads with the first question for code actions in a C# file
         vscode.languages.registerCodeActionsProvider({ language: 'csharp' }, {
             provideCodeActions: async (document, range, actionContext, token) => (await features.refactorings()).provideCodeActions(document, range, actionContext, token),
