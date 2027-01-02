@@ -38,9 +38,12 @@ export function stopOrphanedBrowserSessions(): vscode.Disposable {
     return vscode.Disposable.from(
         vscode.debug.onDidStartDebugSession(session => {
             running.set(session.id, session);
+            log.debug(`Debug session started: "${session.name}" (${session.type})`);
         }),
         vscode.debug.onDidTerminateDebugSession(ended => {
             running.delete(ended.id);
+            // with the start above: which session of an F5 ended first, when the C# extension ends the others with it
+            log.debug(`Debug session ended: "${ended.name}" (${ended.type})`);
             for (const session of browserSessionsToStop(ended, [...running.values()])) {
                 log.info(`Stopping the browser session "${session.name}": "${ended.name}" ended`);
                 running.delete(session.id);
