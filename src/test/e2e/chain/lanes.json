@@ -138,10 +138,10 @@
       "chapters": "S-any-project-types,S-templates,S-namespaces,S-drag-drop,S-find,S-temporary-solution",
       "budget": {
         "linux": 40,
-        "windows": 60,
+        "windows": 40,
         "macos": 70
       },
-      "why": "P1's side tours (start, drag and drop, templates, namespaces): 24 step minutes on Linux in run 51822019723; node/npm, nuget.org, the C# extension"
+      "why": "P1's side tours (start, drag and drop, templates, namespaces): 24 step minutes on Linux in run 51822019723; node/npm, nuget.org, the C# extension. Windows 40 (was 60): the chain takes 15-16 min there (runs 53201321830, 53201332240, 53201343592), a hang ends well before the job's limit"
     },
     {
       "name": "paths",

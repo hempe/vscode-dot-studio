@@ -1,7 +1,6 @@
 // Commands and servers a check starts outside VS Code: a shell command in the workspace, `dotnet run` until its URL answers, a local
 // HTTP server.
 import { exec, spawn } from 'node:child_process';
-import { killTree } from '../chain/runner/processes.mjs';
 import { promisify } from 'node:util';
 
 /** Runs a shell command in the workspace folder, without blocking (a feed served by this process keeps answering) (with the isolated HOME when isolateHome was called); returns the output, also of a failing command. */
@@ -32,7 +31,8 @@ export async function runAndFetch(cwd, args, url, env = {}) {
         answer = await fetch(url).then(r => r.text(), () => '');
     }
     // The whole process tree: dotnet run starts the app as a child
-    if (process.platform === 'win32') killTree(app.pid);
+    // (Windows: the real children only, processes.mjs isChildOf; loaded here so that lib/ stays importable without chain/)
+    if (process.platform === 'win32') (await import('../chain/runner/processes.mjs')).killTree(app.pid);
     else try { process.kill(-app.pid); } catch { app.kill(); }
     return { answer, log };
 }
